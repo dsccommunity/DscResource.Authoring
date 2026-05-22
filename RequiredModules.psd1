@@ -19,7 +19,7 @@
     ChangelogManagement        = 'latest'
     Sampler                    = 'latest'
     'Sampler.GitHubTasks'      = 'latest'
-
+    ConfigurationManager       = 'latest' # Needed for latest ModuleBuilder
     'DscResource.DocGenerator' = 'latest'
 }
 
