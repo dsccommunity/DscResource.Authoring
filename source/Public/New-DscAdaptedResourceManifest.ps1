@@ -3,10 +3,10 @@
         Creates adapted resource manifest objects from class-based PowerShell DSC resources.
 
     .DESCRIPTION
-        Parses the AST of a PowerShell file (.ps1, .psm1, or .psd1) to find class-based DSC
-        resources decorated with the [DscResource()] attribute. For each resource found, it
-        returns a DscAdaptedResourceManifest object that complies with the DSCv3 adapted
-        resource manifest JSON schema.
+        The function New-DscAdaptedResourceManifest parses the AST of a PowerShell file (.ps1,
+        .psm1, or .psd1) to find class-based DSC resources decorated with the [DscResource()]
+        attribute. For each resource found, it returns a DscAdaptedResourceManifest object that
+        complies with the DSCv3 adapted resource manifest JSON schema.
 
         The returned objects can be serialized to JSON using the .ToJson() method and written
         to `.dsc.adaptedResource.json` files. These manifests enable DSCv3 to discover and
@@ -23,6 +23,12 @@
         Overrides the version resolved from the module manifest. Must be a valid semantic version
         string (e.g. '1.2.3' or '1.2.3-preview'). When omitted, the version from the .psd1
         ModuleVersion field is used, or '0.0.1' for files without a co-located manifest.
+
+    .PARAMETER AllowNonEcmaPattern
+        When specified, `[ValidatePattern()]` regex values that contain .NET-specific constructs
+        incompatible with ECMA 262 (e.g. `\A`, `\Z`, atomic groups, inline flags) are still
+        written into the JSON Schema `pattern` keyword. By default such patterns are skipped
+        and a warning is written instead.
 
     .EXAMPLE
         New-DscAdaptedResourceManifest -Path ./MyModule/MyModule.psd1
@@ -46,12 +52,6 @@
         Returns a DscAdaptedResourceManifest object for each class-based DSC resource found.
         The object has a .ToJson() method for serialization to the adapted resource manifest
         JSON format.
-
-    .PARAMETER AllowNonEcmaPattern
-        When specified, `[ValidatePattern()]` regex values that contain .NET-specific constructs
-        incompatible with ECMA 262 (e.g. `\A`, `\Z`, atomic groups, inline flags) are still
-        written into the JSON Schema `pattern` keyword. By default such patterns are skipped
-        and a warning is written instead.
 #>
 function New-DscAdaptedResourceManifest
 {

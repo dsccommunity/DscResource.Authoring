@@ -3,11 +3,10 @@
         Returns the comment-based help associated with each class in a script.
 
     .DESCRIPTION
-        Tokenizes a PowerShell script and locates block comments that immediately
-        precede class declarations (allowing for attributes and blank lines in
-        between). Each matched class name is returned as a key in a hashtable
-        whose value is the parsed comment-based help (Synopsis, Description and
-        Parameters).
+        The function Get-ClassCommentBasedHelp tokenizes a PowerShell script and locates block
+        comments that immediately precede class declarations (allowing for attributes and blank
+        lines in between). Each matched class name is returned as a key in a hashtable whose value
+        is the parsed comment-based help (Synopsis, Description and Parameters).
 
     .PARAMETER Path
         The full path to a .ps1 or .psm1 file to inspect.

@@ -3,9 +3,9 @@
         Returns the DSC properties for a class-based DSC resource.
 
     .DESCRIPTION
-        Returns a list of hashtables describing each [DscProperty()] decorated
-        property on the supplied class type definition AST, including properties
-        inherited from base classes defined in the same file.
+        The function Get-DscResourceProperty returns a list of hashtables describing each
+        [DscProperty()] decorated property on the supplied class type definition AST, including
+        properties inherited from base classes defined in the same file.
 
     .PARAMETER AllTypeDefinitions
         All type definition AST nodes discovered in the script. Used to resolve

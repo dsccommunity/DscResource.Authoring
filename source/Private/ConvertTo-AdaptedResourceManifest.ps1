@@ -3,10 +3,10 @@
         Hydrates a hashtable into a DscAdaptedResourceManifest object.
 
     .DESCRIPTION
-        Maps the keys of an adapted resource manifest hashtable (such as the
-        output of ConvertFrom-Json followed by ConvertTo-Hashtable) onto the
-        properties of a new DscAdaptedResourceManifest instance, including the
-        nested embedded JSON schema.
+        The function ConvertTo-AdaptedResourceManifest maps the keys of an adapted resource
+        manifest hashtable (such as the output of ConvertFrom-Json followed by ConvertTo-Hashtable)
+        onto the properties of a new DscAdaptedResourceManifest instance, including the nested
+        embedded JSON schema.
 
     .PARAMETER Hashtable
         The hashtable representation of an adapted resource manifest document.

@@ -3,9 +3,10 @@
         Imports a DSC resource manifest list from a `.dsc.manifests.json` file.
 
     .DESCRIPTION
-        Reads a `.dsc.manifests.json` file and returns a DscResourceManifestList object
-        containing the adapted resources, command-based resources, and extensions defined
-        in the file. This is the inverse of serializing a manifest list with `.ToJson()`.
+        The function Import-DscResourceManifest reads a `.dsc.manifests.json` file and returns a
+        DscResourceManifestList object containing the adapted resources, command-based resources,
+        and extensions defined in the file. This is the inverse of serializing a manifest list with
+        `.ToJson()`.
 
         The adapted resources in the returned list are hydrated into DscAdaptedResourceManifest
         objects and stored via AddAdaptedResource. Resources and extensions are stored as

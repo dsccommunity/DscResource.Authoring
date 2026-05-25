@@ -3,11 +3,10 @@
         Recursively collects DSC properties from a class type definition AST.
 
     .DESCRIPTION
-        Walks the base type chain of the supplied type definition AST and adds a
-        hashtable describing each property decorated with the [DscProperty()]
-        attribute to the supplied list. Properties from base classes are added
-        first so that derived class properties override them when the list is
-        consumed.
+        The function Add-AstProperty walks the base type chain of the supplied type definition AST
+        and adds a hashtable describing each property decorated with the [DscProperty()] attribute
+        to the supplied list. Properties from base classes are added first so that derived class
+        properties override them when the list is consumed.
 
     .PARAMETER AllTypeDefinitions
         All type definition AST nodes discovered in the script. Used to resolve

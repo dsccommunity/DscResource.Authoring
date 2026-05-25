@@ -3,10 +3,10 @@
         Builds the embedded JSON schema for a class-based DSC resource.
 
     .DESCRIPTION
-        Produces an ordered hashtable representing the embedded JSON Schema
-        document for an adapted resource manifest. The schema describes the
-        DSC resource properties and their required-ness, and uses descriptions
-        from the supplied class comment-based help when available.
+        The function New-EmbeddedJsonSchema produces an ordered hashtable representing the embedded
+        JSON Schema document for an adapted resource manifest. The schema describes the DSC resource
+        properties and their required-ness, and uses descriptions from the supplied class
+        comment-based help when available.
 
     .PARAMETER ResourceName
         The fully-qualified resource type name (for example 'MyModule/MyResource')

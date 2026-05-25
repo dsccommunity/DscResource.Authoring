@@ -51,6 +51,13 @@ Describe 'ConvertTo-Hashtable' {
 
     Context 'Scalar input' {
 
+        It 'Returns null unchanged' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-Hashtable -InputObject $null
+                $result | Should -BeNullOrEmpty
+            }
+        }
+
         It 'Returns a string unchanged' {
             InModuleScope 'DscResource.Authoring' {
                 $result = ConvertTo-Hashtable -InputObject 'hello'

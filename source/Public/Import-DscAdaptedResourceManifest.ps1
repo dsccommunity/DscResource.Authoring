@@ -3,10 +3,10 @@
         Imports adapted resource manifest objects from `.dsc.adaptedResource.json` files.
 
     .DESCRIPTION
-        Reads one or more `.dsc.adaptedResource.json` files and returns DscAdaptedResourceManifest
-        objects. This is the inverse of serializing a manifest with `.ToJson()` - it allows you
-        to load existing adapted resource manifests for inspection, modification, or inclusion
-        in a resource manifest list via New-DscResourceManifest.
+        The function Import-DscAdaptedResourceManifest reads one or more `.dsc.adaptedResource.json`
+        files and returns DscAdaptedResourceManifest objects. This is the inverse of serializing a
+        manifest with `.ToJson()` - it allows you to load existing adapted resource manifests for
+        inspection, modification, or inclusion in a resource manifest list via New-DscResourceManifest.
 
     .PARAMETER Path
         The path to a `.dsc.adaptedResource.json` file. Accepts pipeline input.

@@ -7,6 +7,7 @@ manifest files in automation.
 1. <a href="#why">Why use it?</a>
 1. <a href="#commands">Available commands</a>
 1. <a href="#workflow">Authoring workflow</a>
+1. <a href="#configuration-authoring">Configuration document authoring</a>
 
 <a name="what" />
 
@@ -73,14 +74,20 @@ embedded schema.
 
 ## Available commands
 
-| Command                             | Description                                                                              |
-|-------------------------------------|------------------------------------------------------------------------------------------|
-| `New-DscAdaptedResourceManifest`    | Creates adapted resource manifest objects from class-based PowerShell DSC resources.     |
-| `Import-DscAdaptedResourceManifest` | Imports adapted resource manifest objects from `.dsc.adaptedResource.json` files.        |
-| `Import-DscResourceManifest`        | Imports a DSC resource manifest list from a `.dsc.manifests.json` file.                  |
-| `New-DscPropertyOverride`           | Creates a `DscPropertyOverride` object for use with `Update-DscAdaptedResourceManifest`. |
-| `New-DscResourceManifest`           | Creates a DSC resource manifests list for bundling multiple resources in a single file.  |
-| `Update-DscAdaptedResourceManifest` | Applies post-processing overrides to adapted resource manifest objects.                  |
+| Command | Description |
+| ------- | ----------- |
+| `New-DscAdaptedResourceManifest` | Creates adapted resource manifest objects from class-based PowerShell DSC resources. |
+| `Import-DscAdaptedResourceManifest` | Imports adapted resource manifest objects from `.dsc.adaptedResource.json` files. |
+| `Import-DscAuthoringResource` | Imports DSC resources for configuration document authoring. |
+| `Import-DscResourceAuthoringMetadata` | Imports DSC resource metadata for configuration document authoring. |
+| `Import-DscResourceManifest` | Imports a DSC resource manifest list from a `.dsc.manifests.json` file. |
+| `Export-DscConfigurationDocument` | Exports a Microsoft DSC configuration document. |
+| `New-DscConfigurationDocument` | Creates a Microsoft DSC configuration document object. |
+| `New-DscExpression` | Creates a DSC expression from constrained PowerShell syntax. |
+| `New-DscPropertyOverride` | Creates a `DscPropertyOverride` object for use with `Update-DscAdaptedResourceManifest`. |
+| `New-DscResourceManifest` | Creates a DSC resource manifests list for bundling multiple resources in a single file. |
+| `Register-DscResourceAuthoringType` | Registers generated .NET types and resource functions for DSC authoring. |
+| `Update-DscAdaptedResourceManifest` | Applies post-processing overrides to adapted resource manifest objects. |
 
 See [[Command Reference]] for syntax and usage details.
 
@@ -99,6 +106,15 @@ The typical workflow is:
 
 Start with [[Getting Started]], then review [[Examples]] and the
 [[Command Reference]].
+
+<a name="configuration-authoring" />
+
+## Configuration document authoring
+
+Use [[Configuration Authoring]] when you want to author Microsoft DSC
+configuration documents in PowerShell. That workflow reads command resource
+manifests, generates resource property types and functions, creates
+`Microsoft.DSC.Configuration` objects, and exports `.dsc.config.yaml` files.
 
 <!-- Link references -->
 [01]: https://learn.microsoft.com/en-us/powershell/dsc/overview?view=dsc-3.0

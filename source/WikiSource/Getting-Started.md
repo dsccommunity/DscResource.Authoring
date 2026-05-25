@@ -6,6 +6,7 @@
 1. <a href="#generate">Generate an adapted resource manifest</a>
 1. <a href="#discovery">How DSC discovers adapted resource manifests</a>
 1. <a href="#bundle">Create a resource manifest list</a>
+1. <a href="#configuration-authoring">Author configuration documents</a>
 1. <a href="#next">Next steps</a>
 
 <a name="prerequisites" />
@@ -154,11 +155,45 @@ Use `Import-DscAdaptedResourceManifest` and `Import-DscResourceManifest` when
 you need to load existing JSON files back into objects for inspection or
 post-processing.
 
+<a name="configuration-authoring" />
+
+## Author configuration documents
+
+After you have command-based DSC resource manifests, you can use the new
+configuration document authoring commands to generate PowerShell resource
+functions and create configuration documents:
+
+```powershell
+Import-DscAuthoringResource -Path ./resources -Recurse
+
+$configuration = Test.Company.Tool `
+  -InstanceName 'Configure example tool' `
+  -name 'example' `
+  -enabled $true |
+    New-DscConfigurationDocument
+
+$configuration | Export-DscConfigurationDocument -Path ./example.dsc.config.yaml
+```
+
+If a resource manifest defines its schema with `schema.command` instead of an
+embedded schema, add `-ResolveSchemaCommand` so generated functions and .NET
+types include the resource-specific properties:
+
+```powershell
+Import-DscAuthoringResource -Path ./resources -Recurse -ResolveSchemaCommand
+```
+
+This option invokes the resource executable's schema command, but it does not
+call `dsc.exe`.
+
+For a complete walkthrough, see [[Configuration Authoring]].
+
 <a name="next" />
 
 ## Next steps
 
 - Review [[Examples]] for common authoring tasks.
+- Review [[Configuration Authoring]] for PowerShell-based configuration document authoring.
 - Review the [[Command Reference]] for command synopsis and usage details.
 - Read the [Microsoft DSC documentation][02] for DSC configuration and resource
   provider concepts.

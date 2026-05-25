@@ -3,9 +3,9 @@
         Finds class-based DSC resource type definitions in a PowerShell file.
 
     .DESCRIPTION
-        Parses the AST of a PowerShell file and returns the type definitions that
-        are decorated with the [DscResource()] attribute, along with all type
-        definitions discovered in the file (used for resolving base types and enums).
+        The function Get-DscResourceTypeDefinition parses the AST of a PowerShell file and returns
+        the type definitions that are decorated with the [DscResource()] attribute, along with all
+        type definitions discovered in the file (used for resolving base types and enums).
 
     .PARAMETER Path
         The full path to a .ps1 or .psm1 file to parse.

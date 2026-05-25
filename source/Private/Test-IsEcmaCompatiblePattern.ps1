@@ -4,10 +4,10 @@
         used by JSON Schema validators.
 
     .DESCRIPTION
-        Inspects a regex string for .NET-specific constructs that have no
-        equivalent in ECMA 262. When any such construct is found the function
-        returns $false so callers can decide whether to emit the pattern as a
-        JSON Schema `pattern` keyword.
+        The function Test-IsEcmaCompatiblePattern inspects a regex string for .NET-specific
+        constructs that have no equivalent in ECMA 262. When any such construct is found the
+        function returns $false so callers can decide whether to emit the pattern as a JSON Schema
+        `pattern` keyword.
 
         The following .NET-only constructs are detected:
 
