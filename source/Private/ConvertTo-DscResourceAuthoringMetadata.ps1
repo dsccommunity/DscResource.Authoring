@@ -40,6 +40,7 @@
 #>
 function ConvertTo-DscResourceAuthoringMetadata
 {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Metadata is a domain term used by the DSC resource manifest schema.')]
     [CmdletBinding(DefaultParameterSetName = 'Manifest')]
     [OutputType([System.Management.Automation.PSCustomObject])]
     param

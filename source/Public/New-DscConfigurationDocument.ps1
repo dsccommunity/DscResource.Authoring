@@ -29,7 +29,7 @@
 #>
 function New-DscConfigurationDocument
 {
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
     [OutputType([Microsoft.DSC.Configuration])]
     param
     (
@@ -75,6 +75,9 @@ function New-DscConfigurationDocument
 
     end
     {
-        Write-Output $configuration
+        if ($PSCmdlet.ShouldProcess('DSC configuration document', 'Create'))
+        {
+            Write-Output $configuration
+        }
     }
 }

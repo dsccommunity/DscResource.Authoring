@@ -34,6 +34,7 @@
 #>
 function Import-DscResourceAuthoringMetadata
 {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Metadata is a domain term used by the DSC resource manifest schema.')]
     [CmdletBinding()]
     [OutputType([System.Management.Automation.PSCustomObject])]
     param

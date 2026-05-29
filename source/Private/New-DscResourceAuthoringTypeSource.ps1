@@ -24,7 +24,7 @@
 #>
 function New-DscResourceAuthoringTypeSource
 {
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType([System.String])]
     param
     (
@@ -66,7 +66,9 @@ function New-DscResourceAuthoringTypeSource
         '        public object Value { get; set; }'
     }
 
-    return @"
+    if ($PSCmdlet.ShouldProcess($TypeName, 'Create DSC resource authoring type source'))
+    {
+        return @"
 using System;
 
 namespace $namespace
@@ -77,4 +79,5 @@ $propertyText
     }
 }
 "@
+    }
 }

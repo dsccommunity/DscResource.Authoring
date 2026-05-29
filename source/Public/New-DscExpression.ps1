@@ -20,7 +20,7 @@
 #>
 function New-DscExpression
 {
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
     [OutputType([Microsoft.DSC.Expression])]
     param
     (
@@ -30,5 +30,8 @@ function New-DscExpression
     )
 
     $body = ConvertTo-DscExpressionText -Ast $ScriptBlock.Ast
-    return [Microsoft.DSC.Expression]::new("[$body]")
+    if ($PSCmdlet.ShouldProcess('DSC expression', 'Create'))
+    {
+        return [Microsoft.DSC.Expression]::new("[$body]")
+    }
 }

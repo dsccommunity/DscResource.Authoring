@@ -21,12 +21,13 @@
         for ConvertTo-Json.
 
     .OUTPUTS
-        Returns a hashtable, array, scalar value, or null, depending on the input object.
+        Returns an ordered dictionary, hashtable, array, scalar value, or null, depending on the input object.
 #>
 function ConvertTo-DscAuthoringHashtable
 {
     [CmdletBinding()]
     [OutputType([System.Collections.Hashtable])]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
     [OutputType([System.Object[]])]
     [OutputType([System.Object])]
     param
