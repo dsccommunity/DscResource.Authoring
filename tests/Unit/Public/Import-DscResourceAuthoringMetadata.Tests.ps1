@@ -2,7 +2,7 @@
 # Licensed under the MIT License.
 
 BeforeDiscovery {
-    if (-not (Get-Command -Name dsc -ErrorAction SilentlyContinue) -and $env:TF_BUILD)
+    if (-not (Get-Command -Name dsc -ErrorAction SilentlyContinue) -and $env:TF_BUILD -and $PSVersionTable.PSVersion -ge [System.Version]'7.2')
     {
         if (-not (Get-Module -Name PSDSC -ListAvailable))
         {
@@ -239,7 +239,7 @@ $schema | ConvertTo-Json -Depth 10 -Compress
         }
     }
 
-    Context 'When importing from an installed dsc.exe' -Skip:(-not (Get-Command -Name dsc -ErrorAction SilentlyContinue)) {
+    Context 'When importing from an installed dsc.exe' -Skip:(-not (Get-Command -Name dsc -ErrorAction SilentlyContinue) -or $PSVersionTable.PSVersion -lt [System.Version]'7.2') {
         It 'Discovers a built-in resource' {
             $metadata = Import-DscResourceAuthoringMetadata -UseDscExecutable -ResourceType 'Microsoft/OSInfo'
 

@@ -86,7 +86,7 @@ class DscExecutableResourceDiscovery
 
             try
             {
-                $parsed = ConvertTo-Hashtable -InputObject (ConvertFrom-Json -InputObject $jsonText -Depth 100)
+                $parsed = ConvertTo-Hashtable -InputObject $this.ConvertFromJson($jsonText)
                 $this.AddJsonItem($items, $parsed)
             }
             catch
@@ -99,7 +99,7 @@ class DscExecutableResourceDiscovery
                         continue
                     }
 
-                    $parsed = ConvertTo-Hashtable -InputObject (ConvertFrom-Json -InputObject $json -Depth 100)
+                    $parsed = ConvertTo-Hashtable -InputObject $this.ConvertFromJson($json)
                     $this.AddJsonItem($items, $parsed)
                 }
             }
@@ -110,6 +110,20 @@ class DscExecutableResourceDiscovery
         {
             Remove-Item -LiteralPath $errorPath -ErrorAction SilentlyContinue
         }
+    }
+
+    hidden [System.Object] ConvertFromJson([System.String] $Json)
+    {
+        $parameters = @{
+            InputObject = $Json
+        }
+
+        if ((Get-Command -Name ConvertFrom-Json).Parameters.ContainsKey('Depth'))
+        {
+            $parameters['Depth'] = 100
+        }
+
+        return ConvertFrom-Json @parameters
     }
 
     hidden [void] AddJsonItem([System.Collections.Generic.List[System.Object]] $Items, [System.Object] $Item)

@@ -36,8 +36,11 @@ Describe 'Export-DscConfigurationDocument' {
     It 'Exports the document schema as the first property' {
         $resource = Test.Company.Tool -name 'example'
         $json = $resource | New-DscConfigurationDocument | Export-DscConfigurationDocument
+        $firstPropertyLine = $json -split "\r?\n" |
+            Where-Object -FilterScript { -not [System.String]::IsNullOrWhiteSpace($_) -and $_.Trim() -ne '{' } |
+            Select-Object -First 1
 
-        ($json -split [System.Environment]::NewLine)[1] | Should -BeLike '  "$schema":*'
+        $firstPropertyLine.TrimStart() | Should -BeLike '"$schema":*'
     }
 
     It 'Exports resource instances directly by wrapping them in a configuration document' {
