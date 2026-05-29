@@ -74,6 +74,20 @@ Describe 'ConvertTo-JsonSchemaType' {
                 $result['type'] | Should -BeExactly 'number'
             }
         }
+
+        It 'Maps single to { type = number }' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'single'
+                $result['type'] | Should -BeExactly 'number'
+            }
+        }
+
+        It 'Maps decimal to { type = number }' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'decimal'
+                $result['type'] | Should -BeExactly 'number'
+            }
+        }
     }
 
     Context 'Boolean types' {

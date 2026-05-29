@@ -3,12 +3,11 @@
         Resolves module metadata from a .psd1, .psm1 or .ps1 file.
 
     .DESCRIPTION
-        Returns a hashtable containing the module name, version, author,
-        description and the path to the script file that should be parsed for
-        DSC resources. When a .psd1 path is provided the module manifest is
-        imported and the RootModule is resolved relative to the manifest's
-        directory. When a .ps1 or .psm1 is provided, a sibling .psd1 is used
-        when present; otherwise default values are returned.
+        The function Resolve-ModuleInfo returns a hashtable containing the module name, version,
+        author, description and the path to the script file that should be parsed for DSC resources.
+        When a .psd1 path is provided the module manifest is imported and the RootModule is resolved
+        relative to the manifest's directory. When a .ps1 or .psm1 is provided, a sibling .psd1 is
+        used when present; otherwise default values are returned.
 
     .PARAMETER Path
         The path to a .ps1, .psm1 or .psd1 file.
@@ -31,7 +30,7 @@ function Resolve-ModuleInfo
     param
     (
         [Parameter(Mandatory = $true)]
-        [string]
+        [System.String]
         $Path
     )
 

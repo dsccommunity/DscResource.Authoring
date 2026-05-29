@@ -1,0 +1,38 @@
+{
+  "CacheSchemaVersion": 3,
+  "PSModulePaths": [],
+  "ResourceCache": [
+    {
+      "Type": "Cache.Module/Resource",
+      "DscResourceInfo": {
+        "Name": "Resource",
+        "FriendlyName": "Cached Resource",
+        "ModuleName": "Cache.Module",
+        "Version": "2.0.0",
+        "Properties": [
+          {
+            "Name": "Name",
+            "PropertyType": "System.String",
+            "IsMandatory": true,
+            "Values": []
+          },
+          {
+            "Name": "Ensure",
+            "PropertyType": "System.String",
+            "IsMandatory": false,
+            "Values": [
+              "Present",
+              "Absent"
+            ]
+          }
+        ],
+        "Capabilities": [
+          "get",
+          "set",
+          "test"
+        ]
+      },
+      "LastWriteTimes": {}
+    }
+  ]
+}

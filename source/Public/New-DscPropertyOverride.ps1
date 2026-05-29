@@ -3,8 +3,8 @@
         Creates a DscPropertyOverride object for use with Update-DscAdaptedResourceManifest.
 
     .DESCRIPTION
-        Constructs a DscPropertyOverride object that specifies how to modify a single property
-        in the embedded JSON schema of an adapted resource manifest.
+        The function New-DscPropertyOverride constructs a DscPropertyOverride object that specifies
+        how to modify a single property in the embedded JSON schema of an adapted resource manifest.
 
     .PARAMETER Name
         The name of the property in the embedded JSON schema to override.
@@ -61,27 +61,27 @@ function New-DscPropertyOverride
     param
     (
         [Parameter(Mandatory = $true)]
-        [string]
+        [System.String]
         $Name,
 
         [Parameter()]
-        [string]
+        [System.String]
         $Description,
 
         [Parameter()]
-        [string]
+        [System.String]
         $Title,
 
         [Parameter()]
-        [hashtable]
+        [System.Collections.Hashtable]
         $JsonSchema,
 
         [Parameter()]
-        [string[]]
+        [System.String[]]
         $RemoveKeys,
 
         [Parameter()]
-        [nullable[bool]]
+        [System.Nullable[System.Boolean]]
         $Required
     )
 

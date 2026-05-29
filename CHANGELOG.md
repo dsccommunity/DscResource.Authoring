@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added support for configuration document variables through `New-DscConfigurationDocument`.
+- Added dsc.exe-based discovery for `Import-DscAuthoringResource` and `Import-DscResourceAuthoringMetadata`, including adapted resource metadata.
 - Added support for `[ValidatePattern()]` attributes on DSC properties, emitting the regex as a `pattern` keyword in the generated JSON schema.
 - Added `-AllowNonEcmaPattern` switch to `New-DscAdaptedResourceManifest` to force-emit patterns containing .NET-specific regex constructs that are not ECMA 262 compatible.
 
@@ -14,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed build task import so module aliases are correctly exported when the module is loaded.
 - Fixed `[ValidateSet()]` attributes on `[string]` DSC properties now being correctly emitted as `enum` in the generated JSON schema.
+- Fixed generated authoring types to initialize JSON Schema `default` values and expose JSON Schema `enum` values as validated .NET enum properties.
+- Fixed exported configuration documents to preserve `$schema` as the first top-level property.
 - Fixed `UTF8BOM` issue on new script.
 - Fixed tasks not being updated in the manifest.
 - Added `Configuration` to `RequiredModules.psd1` for latest `ModuleBuilder` version.

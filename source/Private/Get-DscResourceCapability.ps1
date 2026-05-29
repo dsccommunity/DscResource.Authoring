@@ -3,10 +3,10 @@
         Returns the DSCv3 capabilities for a class-based DSC resource.
 
     .DESCRIPTION
-        Inspects the member AST of a class-based DSC resource type definition and
-        returns the DSCv3 capability strings (such as 'get', 'set', 'test',
-        'whatIf', 'setHandlesExist', 'delete', 'export') corresponding to the
-        methods implemented on the class.
+        The function Get-DscResourceCapability inspects the member AST of a class-based DSC resource
+        type definition and returns the DSCv3 capability strings (such as 'get', 'set', 'test',
+        'whatIf', 'setHandlesExist', 'delete', 'export') corresponding to the methods implemented
+        on the class.
 
     .PARAMETER MemberAst
         The collection of member AST nodes from the class type definition.

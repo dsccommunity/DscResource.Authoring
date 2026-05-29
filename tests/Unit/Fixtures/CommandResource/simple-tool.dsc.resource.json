@@ -1,0 +1,49 @@
+{
+  "$schema": "https://aka.ms/dsc/schemas/v3/bundled/resource/manifest.json",
+  "type": "Test.Company/Tool",
+  "kind": "resource",
+  "version": "1.0.0",
+  "description": "Fixture command resource for authoring tests.",
+  "get": {
+    "executable": "tool",
+    "args": [
+      "get"
+    ]
+  },
+  "set": {
+    "executable": "tool",
+    "args": [
+      "set"
+    ],
+    "return": "state",
+    "implementsPretest": false
+  },
+  "test": {
+    "executable": "tool",
+    "args": [
+      "test"
+    ],
+    "return": "state"
+  },
+  "schema": {
+    "embedded": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

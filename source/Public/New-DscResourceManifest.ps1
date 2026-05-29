@@ -3,9 +3,10 @@
         Creates a DSC resource manifests list for bundling multiple resources in a single file.
 
     .DESCRIPTION
-        Builds a DscResourceManifestList object that can contain both adapted resources and
-        command-based resources. The resulting object can be serialized to JSON and written
-        to a `.dsc.manifests.json` file, which DSCv3 discovers and loads as a bundle.
+        The function New-DscResourceManifest builds a DscResourceManifestList object that can
+        contain both adapted resources and command-based resources. The resulting object can be
+        serialized to JSON and written to a `.dsc.manifests.json` file, which DSCv3 discovers and
+        loads as a bundle.
 
         Adapted resources can be added by piping DscAdaptedResourceManifest objects from
         New-DscAdaptedResourceManifest. Command-based resources can be added via the

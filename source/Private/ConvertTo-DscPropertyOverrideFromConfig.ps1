@@ -3,10 +3,11 @@
         Converts property override configuration entries into DscPropertyOverride objects.
 
     .DESCRIPTION
-        Maps each hashtable entry from the build configuration PropertyOverrides section
-        into a DscPropertyOverride object understood by Update-DscAdaptedResourceManifest.
-        Each entry must contain at least a 'Name' key. Supported optional keys are
-        'Description', 'Title', 'JsonSchema', 'RemoveKeys', and 'Required'.
+        The function ConvertTo-DscPropertyOverrideFromConfig maps each hashtable entry from the
+        build configuration PropertyOverrides section into a DscPropertyOverride object understood
+        by Update-DscAdaptedResourceManifest. Each entry must contain at least a 'Name' key.
+        Supported optional keys are 'Description', 'Title', 'JsonSchema', 'RemoveKeys', and
+        'Required'.
 
         This function must only be called after DscResource.Authoring has been imported
         into the session.

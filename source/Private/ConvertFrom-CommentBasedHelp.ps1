@@ -3,9 +3,9 @@
         Parses a comment-based help block into a structured hashtable.
 
     .DESCRIPTION
-        Extracts the .SYNOPSIS, .DESCRIPTION and .PARAMETER content from a
-        PowerShell block comment and returns the values as a hashtable with
-        Synopsis, Description and Parameters keys.
+        The function ConvertFrom-CommentBasedHelp extracts the .SYNOPSIS, .DESCRIPTION and
+        .PARAMETER content from a PowerShell block comment and returns the values as a hashtable
+        with Synopsis, Description and Parameters keys.
 
     .PARAMETER CommentText
         The raw text of a PowerShell block comment, including the surrounding
@@ -24,7 +24,7 @@ function ConvertFrom-CommentBasedHelp
     param
     (
         [Parameter(Mandatory = $true)]
-        [string]
+        [System.String]
         $CommentText
     )
 

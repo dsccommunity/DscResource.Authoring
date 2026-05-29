@@ -3,10 +3,11 @@
         Applies post-processing overrides to adapted resource manifest objects.
 
     .DESCRIPTION
-        Modifies the embedded JSON schema of a DscAdaptedResourceManifest object by applying
-        property-level overrides. This enables customization that AST extraction alone cannot
-        provide, such as meaningful property descriptions, JSON schema keywords like anyOf or
-        oneOf for complex type unions, default values, numeric ranges, and string patterns.
+        The function Update-DscAdaptedResourceManifest modifies the embedded JSON schema of a
+        DscAdaptedResourceManifest object by applying property-level overrides. This enables
+        customization that AST extraction alone cannot provide, such as meaningful property
+        descriptions, JSON schema keywords like anyOf or oneOf for complex type unions, default
+        values, numeric ranges, and string patterns.
 
         Property overrides are specified via DscPropertyOverride objects that target individual
         properties by name. Each override can change the description, title, required status,
@@ -102,7 +103,7 @@ function Update-DscAdaptedResourceManifest
         $PropertyOverride,
 
         [Parameter()]
-        [string]
+        [System.String]
         $Description
     )
 

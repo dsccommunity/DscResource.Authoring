@@ -3,8 +3,8 @@
         Converts a PowerShell type name to its JSON Schema type definition.
 
     .DESCRIPTION
-        Maps a PowerShell type name (such as 'string', 'int', 'bool', 'datetime'
-        or an array form like 'string[]') to a hashtable describing the
+        The function ConvertTo-JsonSchemaType maps a PowerShell type name (such as 'string', 'int',
+        'bool', 'datetime' or an array form like 'string[]') to a hashtable describing the
         equivalent JSON Schema type. Unknown types fall back to 'string'.
 
     .PARAMETER TypeName
@@ -27,7 +27,7 @@ function ConvertTo-JsonSchemaType
     param
     (
         [Parameter(Mandatory = $true)]
-        [string]
+        [System.String]
         $TypeName
     )
 

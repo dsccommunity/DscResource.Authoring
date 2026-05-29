@@ -60,4 +60,41 @@ Describe 'Get-DscResourceCapability' {
             }
         }
     }
+
+    Context 'Class with all supported DSC methods' {
+
+        It 'Returns capability values for every supported method' {
+            InModuleScope 'DscResource.Authoring' {
+                $path = Join-Path -Path $TestDrive -ChildPath 'AllCapabilities.psm1'
+                @'
+[DscResource()]
+class AllCapabilities {
+    [AllCapabilities] Get() { return $this }
+    [void] Set() { }
+    [bool] Test() { return $true }
+    [void] WhatIf() { }
+    [bool] SetHandlesExist() { return $true }
+    [void] Delete() { }
+    [AllCapabilities[]] Export() { return @($this) }
+}
+'@ | Set-Content -Path $path
+
+                [System.Management.Automation.Language.Token[]] $tokens = $null
+                [System.Management.Automation.Language.ParseError[]] $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref] $tokens, [ref] $errors)
+                $typeAst = $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.TypeDefinitionAst] }, $false) |
+                    Where-Object -FilterScript { $_.Name -eq 'AllCapabilities' }
+
+                $capabilities = Get-DscResourceCapability -MemberAst $typeAst.Members
+
+                $capabilities | Should -Contain 'get'
+                $capabilities | Should -Contain 'set'
+                $capabilities | Should -Contain 'test'
+                $capabilities | Should -Contain 'whatIf'
+                $capabilities | Should -Contain 'setHandlesExist'
+                $capabilities | Should -Contain 'delete'
+                $capabilities | Should -Contain 'export'
+            }
+        }
+    }
 }

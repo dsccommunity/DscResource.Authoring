@@ -58,6 +58,28 @@ Describe 'Resolve-ModuleInfo' {
         }
     }
 
+    Context 'With a minimal .psd1 path' {
+
+        It 'Uses default manifest metadata when optional keys are omitted' {
+            InModuleScope 'DscResource.Authoring' {
+                $moduleDirectory = Join-Path -Path $TestDrive -ChildPath 'MinimalModule'
+                New-Item -Path $moduleDirectory -ItemType Directory -Force | Out-Null
+                $psd1 = Join-Path -Path $moduleDirectory -ChildPath 'MinimalModule.psd1'
+                $psm1 = Join-Path -Path $moduleDirectory -ChildPath 'MinimalModule.psm1'
+
+                '@{}' | Set-Content -Path $psd1
+                '' | Set-Content -Path $psm1
+
+                $result = Resolve-ModuleInfo -Path $psd1
+
+                $result.Version | Should -BeExactly '0.0.1'
+                $result.Author | Should -BeExactly ''
+                $result.Description | Should -BeExactly ''
+                Split-Path -Path $result.ScriptPath -Leaf | Should -BeExactly 'MinimalModule.psm1'
+            }
+        }
+    }
+
     Context 'With a .psm1 path that has a sibling .psd1' {
 
         It 'Reads the sibling manifest and returns correct ModuleName' {

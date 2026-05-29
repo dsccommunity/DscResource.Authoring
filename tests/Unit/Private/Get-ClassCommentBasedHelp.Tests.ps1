@@ -259,4 +259,29 @@ Describe 'GetClassCommentBasedHelp integration' {
             $result.ManifestSchema.Embedded['properties']['Enabled']['type'] | Should -BeExactly 'boolean'
         }
     }
+
+    Context 'Direct class comment lookup' {
+
+        It 'Does not reuse help across intervening class declarations' {
+            InModuleScope 'DscResource.Authoring' {
+                $path = Join-Path -Path $TestDrive -ChildPath 'ClassHelp.psm1'
+                @'
+<#
+.SYNOPSIS
+First resource help.
+#>
+class FirstResource {
+}
+
+class SecondResource {
+}
+'@ | Set-Content -Path $path
+
+                $result = Get-ClassCommentBasedHelp -Path $path
+
+                $result.Keys | Should -Contain 'FirstResource'
+                $result.Keys | Should -Not -Contain 'SecondResource'
+            }
+        }
+    }
 }

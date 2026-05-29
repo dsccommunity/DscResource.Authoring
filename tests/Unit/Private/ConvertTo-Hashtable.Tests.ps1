@@ -47,9 +47,28 @@ Describe 'ConvertTo-Hashtable' {
                 $result[1]['Id'] | Should -Be 2
             }
         }
+
+        It 'Converts a top-level JSON array to an array of hashtables' {
+            InModuleScope 'DscResource.Authoring' {
+                $json = '[{"type":"Array/One"},{"type":"Array/Two"}]'
+                $parsed = ConvertFrom-Json -InputObject $json
+                $result = ConvertTo-Hashtable -InputObject $parsed
+
+                $result | Should -HaveCount 2
+                $result[0]['type'] | Should -BeExactly 'Array/One'
+                $result[1]['type'] | Should -BeExactly 'Array/Two'
+            }
+        }
     }
 
     Context 'Scalar input' {
+
+        It 'Returns null unchanged' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-Hashtable -InputObject $null
+                $result | Should -BeNullOrEmpty
+            }
+        }
 
         It 'Returns a string unchanged' {
             InModuleScope 'DscResource.Authoring' {
