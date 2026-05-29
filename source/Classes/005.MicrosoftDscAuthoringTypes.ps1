@@ -8,6 +8,7 @@ if (-not ('Microsoft.DSC.Configuration' -as [System.Type]))
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Reflection;
 
 namespace Microsoft.DSC
@@ -40,9 +41,9 @@ namespace Microsoft.DSC
     {
         public string SecurityContext { get; set; }
 
-        public Hashtable ToHashtable()
+        public OrderedDictionary ToHashtable()
         {
-            Hashtable result = new Hashtable(StringComparer.OrdinalIgnoreCase);
+            OrderedDictionary result = new OrderedDictionary(StringComparer.OrdinalIgnoreCase);
 
             if (!String.IsNullOrEmpty(this.SecurityContext))
             {
@@ -57,9 +58,9 @@ namespace Microsoft.DSC
     {
         public string RequireAdapter { get; set; }
 
-        public Hashtable ToHashtable()
+        public OrderedDictionary ToHashtable()
         {
-            Hashtable result = new Hashtable(StringComparer.OrdinalIgnoreCase);
+            OrderedDictionary result = new OrderedDictionary(StringComparer.OrdinalIgnoreCase);
 
             if (!String.IsNullOrEmpty(this.RequireAdapter))
             {
@@ -84,9 +85,9 @@ namespace Microsoft.DSC
             this.Metadata = new Hashtable(StringComparer.OrdinalIgnoreCase);
         }
 
-        public Hashtable ToHashtable()
+        public OrderedDictionary ToHashtable()
         {
-            Hashtable result = new Hashtable(StringComparer.OrdinalIgnoreCase);
+            OrderedDictionary result = new OrderedDictionary(StringComparer.OrdinalIgnoreCase);
 
             if (!String.IsNullOrEmpty(this.Name))
             {
@@ -110,7 +111,7 @@ namespace Microsoft.DSC
 
             if (this.Directives != null)
             {
-                Hashtable directives = this.Directives.ToHashtable();
+                OrderedDictionary directives = this.Directives.ToHashtable();
 
                 if (directives.Count > 0)
                 {
@@ -131,6 +132,7 @@ namespace Microsoft.DSC
     {
         public string Schema { get; set; }
         public object Parameters { get; set; }
+        public object Variables { get; set; }
         public Directives Directives { get; set; }
         public List<Resource> Resources { get; set; }
         public Hashtable Metadata { get; set; }
@@ -142,9 +144,9 @@ namespace Microsoft.DSC
             this.Metadata = new Hashtable(StringComparer.OrdinalIgnoreCase);
         }
 
-        public Hashtable ToHashtable()
+        public OrderedDictionary ToHashtable()
         {
-            Hashtable result = new Hashtable(StringComparer.OrdinalIgnoreCase);
+            OrderedDictionary result = new OrderedDictionary(StringComparer.OrdinalIgnoreCase);
 
             if (!String.IsNullOrEmpty(this.Schema))
             {
@@ -156,9 +158,14 @@ namespace Microsoft.DSC
                 result["parameters"] = AuthoringData.Normalize(this.Parameters);
             }
 
+            if (this.Variables != null)
+            {
+                result["variables"] = AuthoringData.Normalize(this.Variables);
+            }
+
             if (this.Directives != null)
             {
-                Hashtable directives = this.Directives.ToHashtable();
+                OrderedDictionary directives = this.Directives.ToHashtable();
 
                 if (directives.Count > 0)
                 {
@@ -219,7 +226,7 @@ namespace Microsoft.DSC
 
             if (dictionary != null)
             {
-                Hashtable result = new Hashtable(StringComparer.OrdinalIgnoreCase);
+                OrderedDictionary result = new OrderedDictionary(StringComparer.OrdinalIgnoreCase);
 
                 foreach (DictionaryEntry entry in dictionary)
                 {
@@ -245,18 +252,49 @@ namespace Microsoft.DSC
 
             Type valueType = value.GetType();
 
+            Type nullableType = Nullable.GetUnderlyingType(valueType);
+            if (nullableType != null)
+            {
+                PropertyInfo nullableValue = valueType.GetProperty("Value");
+                if (nullableValue != null)
+                {
+                    return Normalize(nullableValue.GetValue(value, null));
+                }
+            }
+
+            if (valueType.IsEnum)
+            {
+                return value.ToString();
+            }
+
             if (valueType.IsPrimitive || value is decimal || value is DateTime || value is Guid)
             {
                 return value;
             }
 
-            Hashtable properties = new Hashtable(StringComparer.OrdinalIgnoreCase);
+            OrderedDictionary properties = new OrderedDictionary(StringComparer.OrdinalIgnoreCase);
 
             foreach (PropertyInfo property in valueType.GetProperties(BindingFlags.Instance | BindingFlags.Public))
             {
                 if (!property.CanRead || property.GetIndexParameters().Length > 0)
                 {
                     continue;
+                }
+
+                MethodInfo shouldSerialize = valueType.GetMethod(
+                    "ShouldSerialize" + property.Name,
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                    null,
+                    Type.EmptyTypes,
+                    null);
+
+                if (shouldSerialize != null && shouldSerialize.ReturnType == typeof(bool))
+                {
+                    bool serializeProperty = (bool) shouldSerialize.Invoke(value, null);
+                    if (!serializeProperty)
+                    {
+                        continue;
+                    }
                 }
 
                 object propertyValue = property.GetValue(value, null);

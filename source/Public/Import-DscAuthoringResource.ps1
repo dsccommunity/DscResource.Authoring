@@ -3,9 +3,9 @@
         Imports DSC resources for configuration document authoring.
 
     .DESCRIPTION
-        The function Import-DscAuthoringResource reads DSC resource metadata without invoking
-        dsc.exe, generates .NET property types, and creates resource functions that emit
-        Microsoft.DSC.Resource instances.
+        The function Import-DscAuthoringResource reads DSC resource metadata from manifests,
+        preloaded metadata, adapter cache files, or dsc.exe discovery, generates .NET property
+        types, and creates resource functions that emit Microsoft.DSC.Resource instances.
 
         This command intentionally avoids the resource import command name used by
         PSDesiredStateConfiguration.
@@ -28,6 +28,18 @@
     .PARAMETER ResolveSchemaCommand
         Runs schema commands from resource manifests when an embedded schema is not available.
         This can call external resource executables and is disabled by default.
+
+    .PARAMETER UseDscExecutable
+        Uses dsc.exe resource discovery instead of reading manifests directly.
+
+    .PARAMETER DscExecutablePath
+        The dsc executable or command name to invoke when UseDscExecutable is specified.
+
+    .PARAMETER ResourceType
+        Optional resource type or wildcard pattern to pass to dsc resource list.
+
+    .PARAMETER Adapter
+        Optional adapter type to pass to dsc resource list.
 
     .PARAMETER PassThru
         Returns registration information for generated types and functions.
@@ -71,6 +83,22 @@ function Import-DscAuthoringResource
         [System.Management.Automation.SwitchParameter]
         $ResolveSchemaCommand,
 
+        [Parameter(Mandatory = $true, ParameterSetName = 'DscExecutable')]
+        [System.Management.Automation.SwitchParameter]
+        $UseDscExecutable,
+
+        [Parameter(ParameterSetName = 'DscExecutable')]
+        [System.String]
+        $DscExecutablePath = 'dsc',
+
+        [Parameter(ParameterSetName = 'DscExecutable')]
+        [System.String]
+        $ResourceType,
+
+        [Parameter(ParameterSetName = 'DscExecutable')]
+        [System.String]
+        $Adapter,
+
         [Parameter()]
         [System.Management.Automation.SwitchParameter]
         $PassThru
@@ -89,6 +117,15 @@ function Import-DscAuthoringResource
             Write-Debug "Import-DscAuthoringResource received metadata from the pipeline. Count: $(@($Metadata).Count)."
             foreach ($item in $Metadata)
             {
+                $metadataItems.Add($item)
+            }
+        }
+        elseif ($PSCmdlet.ParameterSetName -eq 'DscExecutable')
+        {
+            Write-Debug "Import-DscAuthoringResource importing metadata from dsc.exe. UseDscExecutable: $($UseDscExecutable.IsPresent). ResourceType: '$ResourceType'. Adapter: '$Adapter'."
+            foreach ($item in Import-DscResourceAuthoringMetadata -UseDscExecutable -DscExecutablePath $DscExecutablePath -ResourceType $ResourceType -Adapter $Adapter)
+            {
+                Write-Debug "Import-DscAuthoringResource collected metadata for resource type '$($item.Type)' from dsc.exe."
                 $metadataItems.Add($item)
             }
         }

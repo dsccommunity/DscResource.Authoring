@@ -4,7 +4,7 @@
 
     .DESCRIPTION
         The function New-DscConfigurationDocument creates a Microsoft.DSC.Configuration object
-        from resource instances and optional configuration-level metadata, parameters, and
+        from resource instances and optional configuration-level metadata, parameters, variables, and
         directives.
 
     .PARAMETER Resource
@@ -12,6 +12,9 @@
 
     .PARAMETER Parameter
         Configuration parameters to include in the document.
+
+    .PARAMETER Variable
+        Configuration variables to include in the document.
 
     .PARAMETER Directive
         Configuration-level directives to include in the document.
@@ -42,6 +45,10 @@ function New-DscConfigurationDocument
         $Parameter,
 
         [Parameter()]
+        [System.Collections.IDictionary]
+        $Variable,
+
+        [Parameter()]
         [Microsoft.DSC.Directives]
         $Directive,
 
@@ -54,6 +61,7 @@ function New-DscConfigurationDocument
     {
         $configuration = [Microsoft.DSC.Configuration]::new()
         $configuration.Parameters = $Parameter
+        $configuration.Variables = $Variable
         $configuration.Directives = $Directive
 
         if ($Metadata)

@@ -75,4 +75,47 @@ Describe 'ConvertTo-DscResourceAuthoringMetadata' {
             @($result.Schema.properties['Ensure'].enum) | Should -Contain 'Present'
         }
     }
+
+    It 'Skips adapter cache entries without resource info' {
+        InModuleScope 'DscResource.Authoring' {
+            $entry = [PSCustomObject]@{
+                Type            = 'Cache.Module/Missing'
+                DscResourceInfo = $null
+            }
+
+            ConvertTo-DscResourceAuthoringMetadata -AdapterCacheEntry $entry |
+                Should -BeNullOrEmpty
+        }
+    }
+
+    It 'Maps adapter cache property types to JSON schema types' {
+        InModuleScope 'DscResource.Authoring' {
+            $entry = [PSCustomObject]@{
+                Type            = 'Cache.Module/TypedResource'
+                DscResourceInfo = [PSCustomObject]@{
+                    Name         = 'TypedResource'
+                    FriendlyName = $null
+                    Version      = $null
+                    Properties   = @(
+                        [PSCustomObject]@{ Name = 'Enabled'; PropertyType = 'Boolean'; IsMandatory = $false; Values = @() }
+                        [PSCustomObject]@{ Name = 'Count'; PropertyType = 'UInt32'; IsMandatory = $false; Values = @() }
+                        [PSCustomObject]@{ Name = 'Ratio'; PropertyType = 'Decimal'; IsMandatory = $false; Values = @() }
+                        [PSCustomObject]@{ Name = 'Options'; PropertyType = 'Hashtable'; IsMandatory = $false; Values = @() }
+                        [PSCustomObject]@{ Name = 'Items'; PropertyType = 'Array'; IsMandatory = $false; Values = @() }
+                        [PSCustomObject]@{ Name = 'Identifier'; PropertyType = 'Guid'; IsMandatory = $false; Values = @() }
+                    )
+                    Capabilities = @('get')
+                }
+            }
+
+            $result = ConvertTo-DscResourceAuthoringMetadata -AdapterCacheEntry $entry
+
+            $result.Schema.properties['Enabled'].type | Should -BeExactly 'boolean'
+            $result.Schema.properties['Count'].type | Should -BeExactly 'integer'
+            $result.Schema.properties['Ratio'].type | Should -BeExactly 'number'
+            $result.Schema.properties['Options'].type | Should -BeExactly 'object'
+            $result.Schema.properties['Items'].type | Should -BeExactly 'array'
+            $result.Schema.properties['Identifier'].type | Should -BeExactly 'string'
+        }
+    }
 }

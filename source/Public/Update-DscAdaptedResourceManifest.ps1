@@ -103,7 +103,7 @@ function Update-DscAdaptedResourceManifest
         $PropertyOverride,
 
         [Parameter()]
-        [string]
+        [System.String]
         $Description
     )
 

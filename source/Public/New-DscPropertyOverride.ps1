@@ -61,27 +61,27 @@ function New-DscPropertyOverride
     param
     (
         [Parameter(Mandatory = $true)]
-        [string]
+        [System.String]
         $Name,
 
         [Parameter()]
-        [string]
+        [System.String]
         $Description,
 
         [Parameter()]
-        [string]
+        [System.String]
         $Title,
 
         [Parameter()]
-        [hashtable]
+        [System.Collections.Hashtable]
         $JsonSchema,
 
         [Parameter()]
-        [string[]]
+        [System.String[]]
         $RemoveKeys,
 
         [Parameter()]
-        [nullable[bool]]
+        [System.Nullable[System.Boolean]]
         $Required
     )
 

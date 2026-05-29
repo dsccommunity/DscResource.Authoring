@@ -24,7 +24,7 @@ function ConvertFrom-CommentBasedHelp
     param
     (
         [Parameter(Mandatory = $true)]
-        [string]
+        [System.String]
         $CommentText
     )
 

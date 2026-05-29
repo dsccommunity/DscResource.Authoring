@@ -25,7 +25,7 @@ function Get-ClassCommentBasedHelp
     param
     (
         [Parameter(Mandatory = $true)]
-        [string]
+        [System.String]
         $Path
     )
 

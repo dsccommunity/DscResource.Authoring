@@ -29,7 +29,7 @@ function ConvertTo-Hashtable
     (
         [Parameter(Mandatory = $true)]
         [AllowNull()]
-        [object]
+        [System.Object]
         $InputObject
     )
 

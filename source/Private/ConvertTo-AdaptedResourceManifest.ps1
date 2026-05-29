@@ -24,7 +24,7 @@ function ConvertTo-AdaptedResourceManifest
     param
     (
         [Parameter(Mandatory = $true)]
-        [hashtable]
+        [System.Collections.Hashtable]
         $Hashtable
     )
 

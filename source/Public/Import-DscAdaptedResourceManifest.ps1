@@ -46,7 +46,7 @@ function Import-DscAdaptedResourceManifest
                 return $true
             })]
         [Alias('FullName')]
-        [string]
+        [System.String]
         $Path
     )
 

@@ -3,9 +3,9 @@
         Imports DSC resource metadata for configuration document authoring.
 
     .DESCRIPTION
-        The function Import-DscResourceAuthoringMetadata reads command-based DSC resource manifests
-        and optional PowerShell adapter cache files, returning normalized metadata that can be used
-        to generate authoring types and functions. This command does not invoke dsc.exe.
+        The function Import-DscResourceAuthoringMetadata reads command-based and adapted DSC
+        resource manifests, optional PowerShell adapter cache files, or dsc.exe discovery output,
+        returning normalized metadata that can be used to generate authoring types and functions.
 
     .PARAMETER Path
         A manifest file or directory containing .dsc.resource.json or .dsc.manifests.json files.
@@ -24,6 +24,18 @@
         Runs schema commands from resource manifests when an embedded schema is not available.
         This can call external resource executables and is disabled by default.
 
+    .PARAMETER UseDscExecutable
+        Uses dsc.exe resource discovery instead of reading manifests directly.
+
+    .PARAMETER DscExecutablePath
+        The dsc executable or command name to invoke when UseDscExecutable is specified.
+
+    .PARAMETER ResourceType
+        Optional resource type or wildcard pattern to pass to dsc resource list.
+
+    .PARAMETER Adapter
+        Optional adapter type to pass to dsc resource list.
+
     .EXAMPLE
         Import-DscResourceAuthoringMetadata -Path ./resources -Recurse
 
@@ -35,30 +47,46 @@
 function Import-DscResourceAuthoringMetadata
 {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Metadata is a domain term used by the DSC resource manifest schema.')]
-    [CmdletBinding()]
+    [CmdletBinding(DefaultParameterSetName = 'Path')]
     [OutputType([System.Management.Automation.PSCustomObject])]
     param
     (
-        [Parameter(ValueFromPipeline = $true, ValueFromPipelineByPropertyName = $true)]
+        [Parameter(ParameterSetName = 'Path', ValueFromPipeline = $true, ValueFromPipelineByPropertyName = $true)]
         [Alias('FullName')]
         [System.String[]]
         $Path,
 
-        [Parameter()]
+        [Parameter(ParameterSetName = 'Path')]
         [System.Management.Automation.SwitchParameter]
         $IncludeAdapterCache,
 
-        [Parameter()]
+        [Parameter(ParameterSetName = 'Path')]
         [System.String[]]
         $AdapterCachePath,
 
-        [Parameter()]
+        [Parameter(ParameterSetName = 'Path')]
         [System.Management.Automation.SwitchParameter]
         $Recurse,
 
-        [Parameter()]
+        [Parameter(ParameterSetName = 'Path')]
         [System.Management.Automation.SwitchParameter]
-        $ResolveSchemaCommand
+        $ResolveSchemaCommand,
+
+        [Parameter(Mandatory = $true, ParameterSetName = 'DscExecutable')]
+        [System.Management.Automation.SwitchParameter]
+        $UseDscExecutable,
+
+        [Parameter(ParameterSetName = 'DscExecutable')]
+        [System.String]
+        $DscExecutablePath = 'dsc',
+
+        [Parameter(ParameterSetName = 'DscExecutable')]
+        [System.String]
+        $ResourceType,
+
+        [Parameter(ParameterSetName = 'DscExecutable')]
+        [System.String]
+        $Adapter
     )
 
     begin
@@ -76,6 +104,13 @@ function Import-DscResourceAuthoringMetadata
 
     end
     {
+        if ($PSCmdlet.ParameterSetName -eq 'DscExecutable')
+        {
+            Write-Debug "Importing DSC resource metadata from dsc.exe. UseDscExecutable: $($UseDscExecutable.IsPresent). ResourceType: '$ResourceType'. Adapter: '$Adapter'."
+            Invoke-DscResourceDiscovery -DscExecutablePath $DscExecutablePath -ResourceType $ResourceType -Adapter $Adapter
+            return
+        }
+
         if ($paths.Count -eq 0 -and -not $IncludeAdapterCache.IsPresent -and -not $AdapterCachePath)
         {
             $paths.Add((Get-Location).Path)
@@ -105,6 +140,7 @@ function Import-DscResourceAuthoringMetadata
 
                     @(
                         Get-ChildItem @searchParameters -Filter '*.dsc.resource.json'
+                        Get-ChildItem @searchParameters -Filter '*.dsc.adaptedResource.json'
                         Get-ChildItem @searchParameters -Filter '*.dsc.manifests.json'
                     )
                 }
@@ -123,9 +159,9 @@ function Import-DscResourceAuthoringMetadata
 
                     if ($manifestFile.Name -like '*.dsc.manifests.json')
                     {
-                        if (-not $parsed.Contains('resources'))
+                        if (-not $parsed.Contains('resources') -and -not $parsed.Contains('adaptedResources'))
                         {
-                            Write-Debug "Skipping manifest list '$($manifestFile.FullName)' because it does not contain a resources property."
+                            Write-Debug "Skipping manifest list '$($manifestFile.FullName)' because it does not contain resources or adaptedResources."
                             continue
                         }
 
@@ -138,6 +174,18 @@ function Import-DscResourceAuthoringMetadata
                             }
 
                             Write-Debug "Converting resource '$($resourceManifest['type'])' from manifest list '$($manifestFile.FullName)'."
+                            ConvertTo-DscResourceAuthoringMetadata -Manifest $resourceManifest -SourcePath $manifestFile.FullName -ResolveSchemaCommand:$ResolveSchemaCommand
+                        }
+
+                        foreach ($resourceManifest in @($parsed['adaptedResources']))
+                        {
+                            if ($null -eq $resourceManifest)
+                            {
+                                Write-Debug "Skipping null adapted resource entry in manifest list '$($manifestFile.FullName)'."
+                                continue
+                            }
+
+                            Write-Debug "Converting adapted resource '$($resourceManifest['type'])' from manifest list '$($manifestFile.FullName)'."
                             ConvertTo-DscResourceAuthoringMetadata -Manifest $resourceManifest -SourcePath $manifestFile.FullName -ResolveSchemaCommand:$ResolveSchemaCommand
                         }
                         continue

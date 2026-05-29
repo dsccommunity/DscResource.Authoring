@@ -41,7 +41,7 @@ function Test-IsEcmaCompatiblePattern
     param
     (
         [Parameter(Mandatory = $true)]
-        [string]
+        [System.String]
         $Pattern
     )
 

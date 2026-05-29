@@ -48,20 +48,20 @@ function New-EmbeddedJsonSchema
     param
     (
         [Parameter(Mandatory = $true)]
-        [string]
+        [System.String]
         $ResourceName,
 
         [Parameter(Mandatory = $true)]
         [AllowEmptyCollection()]
-        [System.Collections.Generic.List[hashtable]]
+        [System.Collections.Generic.List[System.Collections.Hashtable]]
         $Properties,
 
         [Parameter()]
-        [string]
+        [System.String]
         $Description,
 
         [Parameter()]
-        [hashtable]
+        [System.Collections.Hashtable]
         $ClassHelp,
 
         [Parameter()]

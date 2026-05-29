@@ -23,7 +23,7 @@ function Get-DscResourceTypeDefinition
     param
     (
         [Parameter(Mandatory = $true)]
-        [string]
+        [System.String]
         $Path
     )
 

@@ -3,10 +3,12 @@
 1. <a href="#overview">Overview</a>
 1. <a href="#prerequisites">Prerequisites</a>
 1. <a href="#metadata">Load resource metadata</a>
+1. <a href="#dsc-executable">Discover resources with dsc.exe</a>
 1. <a href="#schema-commands">Resolve command-backed schemas</a>
 1. <a href="#functions">Author with generated resource functions</a>
 1. <a href="#types">Author with generated .NET types</a>
 1. <a href="#expressions">Use DSC expressions</a>
+1. <a href="#variables">Use configuration variables</a>
 1. <a href="#adapter-cache">Use existing PowerShell adapter cache metadata</a>
 1. <a href="#export">Export a configuration document</a>
 1. <a href="#commands">Command quick reference</a>
@@ -25,10 +27,12 @@ generate:
 - `Microsoft.DSC.Resource` objects for configuration documents.
 - `Microsoft.DSC.Configuration` objects that can be exported as DSC documents.
 
-The resource metadata import path does not call `dsc.exe`. By default, it only
-reads `.dsc.resource.json`, `.dsc.manifests.json`, and existing adapter cache
-files. If a command-based resource defines its schema with `schema.command`, you
-can opt in to running that resource's schema command with `-ResolveSchemaCommand`.
+The default resource metadata import path is file-based. It reads
+`.dsc.resource.json`, `.dsc.adaptedResource.json`, `.dsc.manifests.json`, and
+existing adapter cache files. If a command-based resource defines its schema with
+`schema.command`, you can opt in to running that resource's schema command with
+`-ResolveSchemaCommand`. You can also opt in to asking `dsc.exe` for discovered
+resource metadata with `-UseDscExecutable`.
 
 <a name="prerequisites" />
 
@@ -36,8 +40,9 @@ can opt in to running that resource's schema command with `-ResolveSchemaCommand
 
 - PowerShell 7 is recommended for authoring configuration documents.
 - A built or imported `DscResource.Authoring` module.
-- One or more command-based DSC resource manifests with embedded schemas or
-    schema commands that can be resolved locally.
+- One or more command-based or adapted DSC resource manifests with embedded
+    schemas, schema commands that can be resolved locally, or `dsc.exe`
+    available on `$env:PATH` for executable-backed discovery.
 
 Import the module:
 
@@ -63,6 +68,10 @@ $metadata = Import-DscResourceAuthoringMetadata -Path ./resources -Recurse
 $metadata | Format-Table Type, Kind, Version, RequireAdapter
 ```
 
+The path-based import reads standalone command resource manifests, standalone
+adapted resource manifests, and manifest-list files containing `resources` or
+`adaptedResources` arrays.
+
 Use `Import-DscAuthoringResource` when you want to load metadata and immediately
 register generated .NET types and resource functions:
 
@@ -79,6 +88,51 @@ For a resource type named `Test.Company/Tool`, the command registers:
 The command name is intentionally `Import-DscAuthoringResource` to avoid
 conflicting with the `Import-DscResource` keyword from PSDesiredStateConfiguration.
 
+<a name="dsc-executable" />
+
+## Discover resources with dsc.exe
+
+Use `-UseDscExecutable` when you want DSC itself to discover resources. This path
+calls `dsc resource list` and normalizes the returned metadata into the same
+shape used by manifest and adapter-cache imports. The module uses schema data
+returned by `dsc resource list` when available and does not make additional
+per-resource `dsc resource schema` calls during discovery.
+
+```powershell
+$metadata = Import-DscResourceAuthoringMetadata `
+    -UseDscExecutable `
+    -ResourceType 'Microsoft/OSInfo'
+```
+
+Register generated functions directly from `dsc.exe` discovery:
+
+```powershell
+Import-DscAuthoringResource -UseDscExecutable -ResourceType 'Microsoft/OSInfo'
+```
+
+You can pass an explicit executable path or command name when `dsc` is not on
+`$env:PATH`:
+
+```powershell
+Import-DscAuthoringResource `
+    -UseDscExecutable `
+    -DscExecutablePath 'C:\Tools\dsc\dsc.exe'
+```
+
+Adapter-backed resources can be filtered through DSC discovery. The returned
+metadata preserves the resource's `requireAdapter` value, so generated resource
+functions emit resource instances with the adapter directive already set.
+
+```powershell
+Import-DscAuthoringResource `
+    -UseDscExecutable `
+    -Adapter 'Microsoft.Adapter/PowerShell'
+```
+
+This mode invokes `dsc.exe` during discovery. Use the file-based `-Path`,
+`-IncludeAdapterCache`, or `-AdapterCachePath` modes when you want metadata
+loading to avoid external process execution.
+
 <a name="schema-commands" />
 
 ## Resolve command-backed schemas
@@ -89,7 +143,8 @@ the resource executable for its schema. The Registry resources in the DSC
 repository are an example of this pattern.
 
 By default, `DscResource.Authoring` does not run those commands. This keeps the
-normal metadata import path file-based and avoids unexpected external calls:
+normal path-based metadata import file-based and avoids unexpected external
+calls:
 
 ```powershell
 Import-DscAuthoringResource -Path ./resources -Recurse
@@ -109,9 +164,9 @@ $resource = Microsoft.Windows.Registry `
 ```
 
 `-ResolveSchemaCommand` invokes the resource executable named in the manifest's
-schema command. It still does not call `dsc.exe`. The executable must be
-available from the current environment, such as from the repository build output
-or from `$env:PATH`.
+schema command. The executable must be available from the current environment,
+such as from the repository build output or from `$env:PATH`. To have DSC resolve
+discovered schemas instead, use `-UseDscExecutable`.
 
 Tab completion depends on the schema information that was loaded. If a resource
 only has `schema.command` and you do not specify `-ResolveSchemaCommand`, the
@@ -226,21 +281,65 @@ The resulting expression value is:
 [parameters('installRoot')]
 ```
 
+<a name="variables" />
+
+## Use configuration variables
+
+Use the `-Variable` parameter on `New-DscConfigurationDocument` to include
+document-level DSC variables. Variables can be scalar values, nested hashtables,
+arrays, or DSC expression strings.
+
+```powershell
+$parameter = @{
+    myParameter = @{
+        type         = 'string'
+        defaultValue = "[concat('world','!')]"
+    }
+}
+
+$variable = @{
+    myOutput = "[concat('Hello ', parameters('myParameter'))]"
+    myObject = @{
+        test = 'baz'
+    }
+}
+
+$resource = Microsoft.DSC.Debug.Echo `
+    -InstanceName 'test' `
+    -output "[concat('myOutput is: ', variables('myOutput'), ', myObject is: ', variables('myObject').test)]"
+
+$configuration = New-DscConfigurationDocument `
+    -Resource $resource `
+    -Parameter $parameter `
+    -Variable $variable
+```
+
+When exported, the configuration document contains a top-level `variables` block:
+
+```yaml
+variables:
+  myOutput: "[concat('Hello ', parameters('myParameter'))]"
+  myObject:
+    test: baz
+```
+
 <a name="adapter-cache" />
 
 ## Use existing PowerShell adapter cache metadata
 
-PowerShell adapted resources can be loaded from existing adapter cache files.
-The module only reads cache files that already exist; it does not invoke
-`dsc.exe` or refresh missing caches.
+PowerShell adapted resources can be loaded from `.dsc.adaptedResource.json`
+files, from manifest lists containing `adaptedResources`, from existing adapter
+cache files, or through `dsc.exe` discovery. The adapter cache mode only reads
+cache files that already exist; it does not invoke `dsc.exe` or refresh missing
+caches.
 
 Known cache locations are:
 
-| Adapter | Platform | Path |
-| ------- | -------- | ---- |
-| `Microsoft.Adapter/PowerShell` | Windows | `%LOCALAPPDATA%\dsc\PSAdapterCache.json` |
-| `Microsoft.Adapter/PowerShell` | Linux or macOS | `$HOME/.dsc/PSAdapterCache.json` |
-| `Microsoft.Adapter/WindowsPowerShell` | Windows | `%LOCALAPPDATA%\dsc\WindowsPSAdapterCache.json` |
+| Adapter                               | Platform       | Path                                            |
+|---------------------------------------|----------------|-------------------------------------------------|
+| `Microsoft.Adapter/PowerShell`        | Windows        | `%LOCALAPPDATA%\dsc\PSAdapterCache.json`        |
+| `Microsoft.Adapter/PowerShell`        | Linux or macOS | `$HOME/.dsc/PSAdapterCache.json`                |
+| `Microsoft.Adapter/WindowsPowerShell` | Windows        | `%LOCALAPPDATA%\dsc\WindowsPSAdapterCache.json` |
 
 Load existing adapter cache metadata:
 
@@ -287,14 +386,14 @@ Test.Company.Tool -name 'example' -enabled $true |
 
 ## Command quick reference
 
-| Command | Purpose |
-| ------- | ------- |
-| `Import-DscResourceAuthoringMetadata` | Reads command resource manifests and existing adapter caches into normalized metadata. |
-| `Register-DscResourceAuthoringType` | Generates .NET property types and optional resource functions from metadata. |
-| `Import-DscAuthoringResource` | Imports metadata and registers generated authoring types and functions in one step. |
-| `New-DscConfigurationDocument` | Creates a `Microsoft.DSC.Configuration` object from resource instances. |
-| `New-DscExpression` | Converts constrained PowerShell expression syntax into DSC expression strings. |
-| `Export-DscConfigurationDocument` | Serializes resources or configuration objects to a DSC configuration document. |
+| Command                               | Purpose                                                                                                             |
+|---------------------------------------|---------------------------------------------------------------------------------------------------------------------|
+| `Import-DscResourceAuthoringMetadata` | Reads command/adapted resource manifests, existing adapter caches, or `dsc.exe` discovery into normalized metadata. |
+| `Register-DscResourceAuthoringType`   | Generates .NET property types and optional resource functions from metadata.                                        |
+| `Import-DscAuthoringResource`         | Imports metadata and registers generated authoring types and functions in one step.                                 |
+| `New-DscConfigurationDocument`        | Creates a `Microsoft.DSC.Configuration` object from resources and document data.                                    |
+| `New-DscExpression`                   | Converts constrained PowerShell expression syntax into DSC expression strings.                                      |
+| `Export-DscConfigurationDocument`     | Serializes resources or configuration objects to a DSC configuration document.                                      |
 
 Start with `Import-DscAuthoringResource` for the simplest workflow. Use
 `Import-DscResourceAuthoringMetadata` and `Register-DscResourceAuthoringType`

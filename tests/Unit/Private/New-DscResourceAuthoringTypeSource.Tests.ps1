@@ -34,6 +34,43 @@ Describe 'New-DscResourceAuthoringTypeSource' {
         }
     }
 
+    It 'Initializes properties from JSON schema defaults' {
+        InModuleScope 'DscResource.Authoring' {
+            $schema = [ordered]@{
+                type       = 'object'
+                properties = [ordered]@{
+                    name   = @{ type = 'string'; default = 'example' }
+                    exists = @{ type = 'boolean'; default = $false }
+                }
+            }
+
+            $result = New-DscResourceAuthoringTypeSource -TypeName 'DSC.Test.Company.Defaults' -Schema $schema
+
+            $result | Should -Match 'this\.name = "example";'
+            $result | Should -Match 'this\.exists = false;'
+        }
+    }
+
+    It 'Generates enum properties from JSON schema enum values' {
+        InModuleScope 'DscResource.Authoring' {
+            $schema = [ordered]@{
+                type       = 'object'
+                properties = [ordered]@{
+                    status = @{ type = 'string'; enum = @('Running', 'Stopped', 'StartPending'); default = 'Stopped' }
+                }
+            }
+
+            $result = New-DscResourceAuthoringTypeSource -TypeName 'DSC.Test.Company.Service' -Schema $schema
+
+            $result | Should -Match 'public enum ServiceStatus'
+            $result | Should -Match 'StartPending'
+            $result | Should -Match 'private ServiceStatus\? statusValue;'
+            $result | Should -Match 'public ServiceStatus status'
+            $result | Should -Match 'public bool ShouldSerializestatus\(\)'
+            $result | Should -Match 'this\.status = ServiceStatus\.Stopped;'
+        }
+    }
+
     It 'Adds a Value property when no schema properties are available' {
         InModuleScope 'DscResource.Authoring' {
             $schema = [ordered]@{ type = 'object'; properties = [ordered]@{} }

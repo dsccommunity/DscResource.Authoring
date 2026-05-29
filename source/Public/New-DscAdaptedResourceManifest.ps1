@@ -73,7 +73,7 @@ function New-DscAdaptedResourceManifest
                 }
                 return $true
             })]
-        [string]
+        [System.String]
         $Path,
 
         # Semantic version string for PS7: SemanticVersion Class
@@ -85,7 +85,7 @@ function New-DscAdaptedResourceManifest
                 }
                 return $true
             })]
-        [string]
+        [System.String]
         $Version,
 
         [Parameter()]

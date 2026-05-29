@@ -67,12 +67,17 @@ Describe 'New-DscConfigurationDocument' {
             $configuration = New-DscConfigurationDocument `
                 -Resource $resource `
                 -Parameter @{ serviceName = @{ type = 'string'; defaultValue = 'sshd' } } `
+                -Variable @{ serviceDisplayName = "[concat(parameters('serviceName'), ' service')]" } `
                 -Directive $directive `
                 -Metadata @{ owner = 'DSC' }
         }
 
         It 'Stores configuration parameters' {
             $configuration.Parameters['serviceName']['type'] | Should -BeExactly 'string'
+        }
+
+        It 'Stores configuration variables' {
+            $configuration.Variables['serviceDisplayName'] | Should -BeExactly "[concat(parameters('serviceName'), ' service')]"
         }
 
         It 'Stores configuration directives' {

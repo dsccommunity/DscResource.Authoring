@@ -27,7 +27,7 @@ function ConvertTo-JsonSchemaType
     param
     (
         [Parameter(Mandatory = $true)]
-        [string]
+        [System.String]
         $TypeName
     )
 

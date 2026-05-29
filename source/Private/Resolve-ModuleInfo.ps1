@@ -30,7 +30,7 @@ function Resolve-ModuleInfo
     param
     (
         [Parameter(Mandatory = $true)]
-        [string]
+        [System.String]
         $Path
     )
 

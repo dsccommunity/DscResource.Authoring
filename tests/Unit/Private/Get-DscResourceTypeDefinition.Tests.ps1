@@ -82,4 +82,24 @@ Describe 'Get-DscResourceTypeDefinition' {
             }
         }
     }
+
+    Context 'File with parse errors' {
+
+        It 'Writes parse errors before returning discovered type information' {
+            InModuleScope 'DscResource.Authoring' {
+                $path = Join-Path -Path $TestDrive -ChildPath 'ParseError.psm1'
+                @'
+[DscResource()]
+class BrokenResource {
+    [string] $Name =
+}
+'@ | Set-Content -Path $path
+
+                $result = @(Get-DscResourceTypeDefinition -Path $path -ErrorAction SilentlyContinue -ErrorVariable errors)
+
+                $errors | Should -Not -BeNullOrEmpty
+                $result.Count | Should -Be 1
+            }
+        }
+    }
 }

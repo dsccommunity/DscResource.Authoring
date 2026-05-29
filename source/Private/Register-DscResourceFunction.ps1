@@ -60,9 +60,26 @@ function Register-DscResourceFunction
             $safePropertyName = "_$safePropertyName"
         }
 
+        $validateSet = $null
+        if ($Metadata.Contains('Schema') -and
+            $Metadata['Schema'] -is [System.Collections.IDictionary] -and
+            $Metadata['Schema'].Contains('properties') -and
+            $Metadata['Schema']['properties'] -is [System.Collections.IDictionary] -and
+            $Metadata['Schema']['properties'].Contains($propertyName) -and
+            $Metadata['Schema']['properties'][$propertyName] -is [System.Collections.IDictionary] -and
+            $Metadata['Schema']['properties'][$propertyName].Contains('enum'))
+        {
+            $enumValues = @($Metadata['Schema']['properties'][$propertyName]['enum'] | Where-Object -FilterScript { $null -ne $_ })
+            if ($enumValues.Count -gt 0)
+            {
+                $quotedEnumValues = @($enumValues | ForEach-Object -Process { "'$([System.String]$_ -replace '''', '''''')'" })
+                $validateSet = "    [ValidateSet($($quotedEnumValues -join ', '))]$([System.Environment]::NewLine)"
+            }
+        }
+
         $parameterBlocks.Add(@"
     [Parameter(ValueFromPipelineByPropertyName = `$true)]
-    [System.Object]`$$safePropertyName
+$validateSet    [System.Object]`$$safePropertyName
 "@)
     }
 
@@ -102,6 +119,7 @@ $parameterText
 process {
     `$propertyTypeName = $quotedPropertyTypeName
     `$resourceType = $quotedResourceType
+    `$resourceName = if (`$PSBoundParameters.ContainsKey('InstanceName')) { `$InstanceName } else { `$resourceType }
     `$propertyObject = New-Object -TypeName `$propertyTypeName
 
     foreach (`$propertyName in @($quotedProperties)) {
@@ -116,7 +134,7 @@ process {
     }
 
     `$resource = [Microsoft.DSC.Resource]::new()
-    `$resource.Name = if (`$PSBoundParameters.ContainsKey('InstanceName')) { `$InstanceName } else { `$resourceType }
+    `$resource.Name = `$resourceName
     `$resource.Type = `$resourceType
     `$resource.Properties = `$propertyObject
     `$resource.DependsOn = `$DependsOn
