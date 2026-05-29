@@ -184,6 +184,6 @@ Describe 'Register-DscResourceAuthoringType' {
         $resource = Test.Company.UnsetEnumTool
         $hashtable = $resource.ToHashtable()
 
-        $hashtable['properties'].ContainsKey('startType') | Should -BeFalse
+        $hashtable['properties'].Contains('startType') | Should -BeFalse
     }
 }
