@@ -65,7 +65,7 @@ function ConvertTo-Hashtable
         {
             $items.Add((ConvertTo-Hashtable -InputObject $item))
         }
-        return @($items)
+        return ,$items.ToArray()
     }
 
     return $InputObject
