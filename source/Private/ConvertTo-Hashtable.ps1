@@ -48,16 +48,6 @@ function ConvertTo-Hashtable
         return $result
     }
 
-    if ($InputObject -is [PSCustomObject])
-    {
-        $result = [ordered]@{}
-        foreach ($property in $InputObject.PSObject.Properties)
-        {
-            $result[$property.Name] = ConvertTo-Hashtable -InputObject $property.Value
-        }
-        return $result
-    }
-
     if ($InputObject -is [System.Collections.IList])
     {
         $items = [System.Collections.Generic.List[object]]::new()
@@ -66,6 +56,16 @@ function ConvertTo-Hashtable
             $items.Add((ConvertTo-Hashtable -InputObject $item))
         }
         return ,$items.ToArray()
+    }
+
+    if ($InputObject -is [PSCustomObject])
+    {
+        $result = [ordered]@{}
+        foreach ($property in $InputObject.PSObject.Properties)
+        {
+            $result[$property.Name] = ConvertTo-Hashtable -InputObject $property.Value
+        }
+        return $result
     }
 
     return $InputObject
