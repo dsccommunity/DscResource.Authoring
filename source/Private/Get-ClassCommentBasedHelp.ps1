@@ -18,6 +18,10 @@
         Returns a hashtable keyed by class name, where each value contains
         the parsed Synopsis, Description and Parameters from the block comment
         preceding that class declaration.
+
+    .OUTPUTS
+        Returns a hashtable object keyed by class name, where each value is the
+        parsed comment-based help hashtable for that class.
 #>
 function Get-ClassCommentBasedHelp
 {

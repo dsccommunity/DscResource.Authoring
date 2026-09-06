@@ -18,6 +18,9 @@
 
         Returns strings such as 'get', 'set' and 'test' for each DSCv3 method
         implemented on the class.
+
+    .OUTPUTS
+        Returns a string array object with the unique DSCv3 capability names.
 #>
 function Get-DscResourceCapability
 {

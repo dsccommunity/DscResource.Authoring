@@ -38,6 +38,9 @@
         $schema = ConvertTo-JsonSchemaProperty -Property $property -AllTypeDefinitions $allTypes -Definitions $definitions
 
         Builds the schema for one property and adds any definition it needs to $definitions.
+
+    .OUTPUTS
+        Returns an ordered hashtable object describing the JSON schema of the property.
 #>
 function ConvertTo-JsonSchemaProperty
 {

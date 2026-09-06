@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `New-DscPropertyOverride -JsonSchema` and `DscPropertyOverride.JsonSchema` accept any `IDictionary`, including ordered hashtables.
 - `ToJson()` on `DscAdaptedResourceManifest` and `DscResourceManifestList` serializes with a depth of 20 to allow nested definitions and overrides.
 - The build tasks write the manifest files as UTF-8 without a byte order mark on every PowerShell edition.
+- Added `.OUTPUTS` to the comment-based help of every private function.
 
 ### Fixed
 

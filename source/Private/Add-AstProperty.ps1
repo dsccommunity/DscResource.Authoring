@@ -40,6 +40,10 @@
         Add-AstProperty -AllTypeDefinitions $allTypes -TypeAst $typeAst -Properties $properties
 
         Collects all [DscProperty()] decorated properties from $typeAst into $properties.
+
+    .OUTPUTS
+        Returns no object. The property hashtables are added to the list object
+        passed in the Properties parameter.
 #>
 function Add-AstProperty
 {

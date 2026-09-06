@@ -30,6 +30,9 @@
         ConvertTo-JsonSchemaType -TypeName 'System.String[]'
 
         Returns @{ type = 'array'; items = @{ type = 'string' } }.
+
+    .OUTPUTS
+        Returns an ordered hashtable object describing the JSON Schema type.
 #>
 function ConvertTo-JsonSchemaType
 {

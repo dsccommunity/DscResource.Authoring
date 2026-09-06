@@ -46,6 +46,9 @@
             -Properties $properties -Description 'Manages my resource.' -ClassHelp $helpMap
 
         Builds the schema using descriptions sourced from the class comment-based help.
+
+    .OUTPUTS
+        Returns an ordered hashtable object representing the embedded JSON Schema document.
 #>
 function New-EmbeddedJsonSchema
 {

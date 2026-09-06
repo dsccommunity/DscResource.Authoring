@@ -32,6 +32,10 @@
         Add-JsonSchemaDefinition -Name 'Segment' -AllTypeDefinitions $allTypes -Definitions $definitions
 
         Adds the definition of the Segment class to $definitions.
+
+    .OUTPUTS
+        Returns no object. The definition is added to the ordered dictionary
+        object passed in the Definitions parameter.
 #>
 function Add-JsonSchemaDefinition
 {

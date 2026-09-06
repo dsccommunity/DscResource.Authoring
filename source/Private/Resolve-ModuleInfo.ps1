@@ -25,6 +25,10 @@
         $info = Resolve-ModuleInfo -Path './MyResource.psm1'
 
         Returns a hashtable with defaults when no companion .psd1 exists.
+
+    .OUTPUTS
+        Returns a hashtable object with ModuleName, Version, Author, Description,
+        ScriptPath, Psd1Path and Directory keys.
 #>
 function Resolve-ModuleInfo
 {
