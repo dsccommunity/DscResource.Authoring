@@ -138,4 +138,121 @@ Describe 'ConvertTo-JsonSchemaType' {
             }
         }
     }
+
+    Context 'Fully qualified type names' {
+
+        It 'Maps <TypeName> to <Expected>' -ForEach @(
+            @{ TypeName = 'System.String'; Expected = 'string' }
+            @{ TypeName = 'System.Boolean'; Expected = 'boolean' }
+            @{ TypeName = 'System.Int16'; Expected = 'integer' }
+            @{ TypeName = 'System.Int32'; Expected = 'integer' }
+            @{ TypeName = 'System.Int64'; Expected = 'integer' }
+            @{ TypeName = 'System.UInt16'; Expected = 'integer' }
+            @{ TypeName = 'System.UInt32'; Expected = 'integer' }
+            @{ TypeName = 'System.UInt64'; Expected = 'integer' }
+            @{ TypeName = 'System.Byte'; Expected = 'integer' }
+            @{ TypeName = 'System.Single'; Expected = 'number' }
+            @{ TypeName = 'System.Double'; Expected = 'number' }
+            @{ TypeName = 'System.Decimal'; Expected = 'number' }
+            @{ TypeName = 'System.Collections.Hashtable'; Expected = 'object' }
+            @{ TypeName = 'System.Collections.Specialized.OrderedDictionary'; Expected = 'object' }
+            @{ TypeName = 'System.Security.SecureString'; Expected = 'string' }
+            @{ TypeName = 'System.Guid'; Expected = 'string' }
+            @{ TypeName = 'System.TimeSpan'; Expected = 'string' }
+            @{ TypeName = 'System.Char'; Expected = 'string' }
+        ) {
+            InModuleScope 'DscResource.Authoring' -Parameters @{ TypeName = $TypeName; Expected = $Expected } {
+                $result = ConvertTo-JsonSchemaType -TypeName $TypeName
+                $result['type'] | Should -BeExactly $Expected
+            }
+        }
+
+        It 'Maps System.DateTime to { type = string; format = date-time }' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'System.DateTime'
+                $result['type'] | Should -BeExactly 'string'
+                $result['format'] | Should -BeExactly 'date-time'
+            }
+        }
+
+        It 'Maps System.Management.Automation.PSCredential to a reference to the PSCredential definition' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'System.Management.Automation.PSCredential'
+                $result['$ref'] | Should -BeExactly '#/$defs/PSCredential'
+                $result.Contains('type') | Should -BeFalse
+            }
+        }
+
+        It 'Maps PSCredential to the same reference' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'PSCredential'
+                $result['$ref'] | Should -BeExactly '#/$defs/PSCredential'
+            }
+        }
+    }
+
+    Context 'Nullable type names' {
+
+        It 'Maps System.Nullable[System.Boolean] to { type = boolean }' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'System.Nullable[System.Boolean]'
+                $result['type'] | Should -BeExactly 'boolean'
+            }
+        }
+
+        It 'Maps Nullable[int] to { type = integer }' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'Nullable[int]'
+                $result['type'] | Should -BeExactly 'integer'
+            }
+        }
+    }
+
+    Context 'Qualified arrays and generic collections' {
+
+        It 'Maps System.String[] to { type = array; items = { type = string } }' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'System.String[]'
+                $result['type'] | Should -BeExactly 'array'
+                $result['items']['type'] | Should -BeExactly 'string'
+            }
+        }
+
+        It 'Maps System.Collections.Generic.List[string] to an array of strings' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'System.Collections.Generic.List[string]'
+                $result['type'] | Should -BeExactly 'array'
+                $result['items']['type'] | Should -BeExactly 'string'
+            }
+        }
+
+        It 'Maps System.Collections.Generic.Dictionary[string, int] to { type = object }' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'System.Collections.Generic.Dictionary[string, int]'
+                $result['type'] | Should -BeExactly 'object'
+            }
+        }
+
+        It 'Maps PSCredential[] to an array of credential references' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'PSCredential[]'
+                $result['type'] | Should -BeExactly 'array'
+                $result['items']['$ref'] | Should -BeExactly '#/$defs/PSCredential'
+            }
+        }
+    }
+
+    Context 'Untyped values' {
+
+        It 'Maps <TypeName> to a schema without a type keyword' -ForEach @(
+            @{ TypeName = 'object' }
+            @{ TypeName = 'System.Object' }
+            @{ TypeName = 'PSObject' }
+        ) {
+            InModuleScope 'DscResource.Authoring' -Parameters @{ TypeName = $TypeName } {
+                $result = ConvertTo-JsonSchemaType -TypeName $TypeName
+                $result.Contains('type') | Should -BeFalse
+            }
+        }
+    }
 }

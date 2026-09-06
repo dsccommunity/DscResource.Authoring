@@ -6,7 +6,9 @@
         Produces an ordered hashtable representing the embedded JSON Schema
         document for an adapted resource manifest. The schema describes the
         DSC resource properties and their required-ness, and uses descriptions
-        from the supplied class comment-based help when available.
+        from the supplied class comment-based help when available. Complex
+        class types and credentials are emitted once under the $defs keyword
+        and referenced from the properties that use them.
 
     .PARAMETER ResourceName
         The fully-qualified resource type name (for example 'MyModule/MyResource')
@@ -14,6 +16,10 @@
 
     .PARAMETER Properties
         The list of property hashtables produced by Get-DscResourceProperty.
+
+    .PARAMETER AllTypeDefinitions
+        All type definition AST nodes discovered in the script. Required to
+        build definitions for properties typed as a class from the same file.
 
     .PARAMETER Description
         Optional description to embed in the schema document.
@@ -57,6 +63,10 @@ function New-EmbeddedJsonSchema
         $Properties,
 
         [Parameter()]
+        [System.Management.Automation.Language.TypeDefinitionAst[]]
+        $AllTypeDefinitions,
+
+        [Parameter()]
         [string]
         $Description,
 
@@ -71,54 +81,12 @@ function New-EmbeddedJsonSchema
 
     $schemaProperties = [ordered]@{}
     $requiredList = [System.Collections.Generic.List[string]]::new()
+    $definitions = [ordered]@{}
 
     foreach ($prop in $Properties)
     {
-        $schemaProp = [ordered]@{}
-
-        if ($prop.EnumValues)
-        {
-            $schemaProp['type'] = 'string'
-            $schemaProp['enum'] = $prop.EnumValues
-        }
-        else
-        {
-            $jsonType = ConvertTo-JsonSchemaType -TypeName $prop.TypeName
-            foreach ($key in $jsonType.Keys)
-            {
-                $schemaProp[$key] = $jsonType[$key]
-            }
-        }
-
-        $schemaProp['title'] = $prop.Name
-
-        if (-not $prop.EnumValues -and $prop.PatternValue)
-        {
-            if ($AllowNonEcmaPattern -or (Test-IsEcmaCompatiblePattern -Pattern $prop.PatternValue))
-            {
-                $schemaProp['pattern'] = $prop.PatternValue
-            }
-            else
-            {
-                Write-Warning "Property '$($prop.Name)': ValidatePattern value contains .NET-specific regex constructs that are not ECMA 262 compatible and will not be emitted. Use -AllowNonEcmaPattern to override."
-            }
-        }
-
-        if ($prop.IsNotConfigurable)
-        {
-            $schemaProp['readOnly'] = $true
-        }
-
-        if ($ClassHelp -and $ClassHelp.Parameters.ContainsKey($prop.Name))
-        {
-            $schemaProp['description'] = $ClassHelp.Parameters[$prop.Name]
-        }
-        else
-        {
-            $schemaProp['description'] = "The $($prop.Name) property."
-        }
-
-        $schemaProperties[$prop.Name] = $schemaProp
+        $schemaProperties[$prop.Name] = ConvertTo-JsonSchemaProperty -Property $prop -AllTypeDefinitions $AllTypeDefinitions `
+            -Definitions $definitions -ClassHelp $ClassHelp -AllowNonEcmaPattern:$AllowNonEcmaPattern
 
         if ($prop.IsMandatory)
         {
@@ -133,6 +101,17 @@ function New-EmbeddedJsonSchema
         required             = @($requiredList)
         additionalProperties = $false
         properties           = $schemaProperties
+    }
+
+    if ($definitions.Count -gt 0)
+    {
+        $sortedDefinitions = [ordered]@{}
+        foreach ($definitionName in ($definitions.Keys | Sort-Object))
+        {
+            $sortedDefinitions[$definitionName] = $definitions[$definitionName]
+        }
+
+        $schema['$defs'] = $sortedDefinitions
     }
 
     if (-not [string]::IsNullOrEmpty($Description))

@@ -3,7 +3,7 @@ class DscPropertyOverride
     [string] $Name
     [string] $Description
     [string] $Title
-    [hashtable] $JsonSchema
+    [System.Collections.IDictionary] $JsonSchema
     [string[]] $RemoveKeys
     [object] $Required
 

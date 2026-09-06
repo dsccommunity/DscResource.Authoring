@@ -6,18 +6,32 @@
         Maps each hashtable entry from the build configuration PropertyOverrides section
         into a DscPropertyOverride object understood by Update-DscAdaptedResourceManifest.
         Each entry must contain at least a 'Name' key. Supported optional keys are
-        'Description', 'Title', 'JsonSchema', 'RemoveKeys', and 'Required'.
+        'Description', 'Title', 'JsonSchema', 'RemoveKeys', and 'Required'. Entries
+        without a Name are skipped with a warning.
 
-        This function must only be called after DscResource.Authoring has been imported
-        into the session.
+        The Create_DscAdaptedResourceManifests and Create_DscResourceManifestsList build
+        tasks call this command for the PropertyOverrides of each resource in build.yaml.
 
     .PARAMETER OverrideConfig
-        An array of hashtables, each describing one property override.
+        An array of hashtables, each describing one property override with the keys
+        listed in the description.
 
     .EXAMPLE
         $overrides = ConvertTo-DscPropertyOverrideFromConfig -OverrideConfig $configEntries
 
         Converts a list of configuration hashtables into DscPropertyOverride objects.
+
+    .EXAMPLE
+        $overrides = ConvertTo-DscPropertyOverrideFromConfig -OverrideConfig @(
+            @{ Name = 'Count'; JsonSchema = @{ minimum = 0; maximum = 100 } }
+            @{ Name = 'Tags'; Required = $false }
+        )
+        $manifest | Update-DscAdaptedResourceManifest -PropertyOverride $overrides
+
+        Builds two overrides from inline configuration and applies them to a manifest.
+
+    .OUTPUTS
+        Returns an array of DscPropertyOverride objects, one per valid entry.
 #>
 function ConvertTo-DscPropertyOverrideFromConfig
 {

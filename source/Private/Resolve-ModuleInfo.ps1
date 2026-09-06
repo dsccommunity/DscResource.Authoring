@@ -8,7 +8,9 @@
         DSC resources. When a .psd1 path is provided the module manifest is
         imported and the RootModule is resolved relative to the manifest's
         directory. When a .ps1 or .psm1 is provided, a sibling .psd1 is used
-        when present; otherwise default values are returned.
+        when present; otherwise default values are returned. A four-part
+        ModuleVersion is returned as Major.Minor.Build because the adapted
+        resource manifest requires a semantic version.
 
     .PARAMETER Path
         The path to a .ps1, .psm1 or .psd1 file.
@@ -43,7 +45,13 @@ function Resolve-ModuleInfo
     {
         $manifestData = Import-PowerShellDataFile -Path $resolvedPath
         $moduleName = [System.IO.Path]::GetFileNameWithoutExtension($resolvedPath)
-        $version = if ($manifestData.ModuleVersion) { $manifestData.ModuleVersion } else { '0.0.1' }
+        $version = if ($manifestData.ModuleVersion) { [string] $manifestData.ModuleVersion } else { '0.0.1' }
+        if ($version -match '^(\d+\.\d+\.\d+)\.\d+$')
+        {
+            Write-Verbose "Module version '$version' has four parts. Using '$($Matches[1])' for the adapted resource manifest."
+            $version = $Matches[1]
+        }
+
         $author = if ($manifestData.Author) { $manifestData.Author } else { '' }
         $description = if ($manifestData.Description) { ($manifestData.Description -split '\r?\n' | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' }) -join ' ' } else { '' }
 
