@@ -34,7 +34,7 @@ Describe 'New-DscResourceManifest' {
         }
 
         It 'Adapted resource has the correct schema URI' {
-            $result.AdaptedResources[0]['$schema'] | Should -BeExactly 'https://aka.ms/dsc/schemas/v3/bundled/adaptedresource/manifest.json'
+            $result.AdaptedResources[0]['$schema'] | Should -BeExactly 'https://aka.ms/dsc/schemas/v3/bundled/resource/adapted/manifest.json'
         }
     }
 

@@ -18,6 +18,10 @@
 
         Converts the PSCustomObject graph produced by ConvertFrom-Json into
         nested ordered hashtables.
+
+    .OUTPUTS
+        Returns an ordered hashtable object for dictionaries and PSCustomObjects,
+        an array for lists, and the unchanged object for scalar values.
 #>
 function ConvertTo-Hashtable
 {

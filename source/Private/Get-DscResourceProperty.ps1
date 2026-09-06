@@ -19,6 +19,9 @@
 
         Returns a list of hashtables describing every [DscProperty()] decorated
         property on the class and any base classes defined in the same file.
+
+    .OUTPUTS
+        Returns a list object of hashtables, one per [DscProperty()] decorated property.
 #>
 function Get-DscResourceProperty
 {

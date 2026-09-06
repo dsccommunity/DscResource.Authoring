@@ -45,6 +45,6 @@ class DscResourceManifestList
             $result['extensions'] = @($this.Extensions)
         }
 
-        return $result | ConvertTo-Json -Depth 15
+        return $result | ConvertTo-Json -Depth 20
     }
 }

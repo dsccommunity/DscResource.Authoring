@@ -45,7 +45,7 @@ Describe 'New-DscAdaptedResourceManifest' {
         }
 
         It 'Sets the schema URI' {
-            $result.Schema | Should -BeExactly 'https://aka.ms/dsc/schemas/v3/bundled/adaptedresource/manifest.json'
+            $result.Schema | Should -BeExactly 'https://aka.ms/dsc/schemas/v3/bundled/resource/adapted/manifest.json'
         }
 
         It 'Sets the require adapter to Microsoft.DSC/PowerShell' {
@@ -252,7 +252,7 @@ Describe 'New-DscAdaptedResourceManifest' {
         }
 
         It 'Contains the $schema key' {
-            $parsed.'$schema' | Should -BeExactly 'https://aka.ms/dsc/schemas/v3/bundled/adaptedresource/manifest.json'
+            $parsed.'$schema' | Should -BeExactly 'https://aka.ms/dsc/schemas/v3/bundled/resource/adapted/manifest.json'
         }
 
         It 'Contains the type key' {
@@ -297,7 +297,7 @@ Describe 'New-DscAdaptedResourceManifest' {
 
         It 'Accepts FileInfo objects from Get-ChildItem via pipeline' {
             $results = Get-ChildItem -Path $fixturesPath -Filter '*.psd1' -Recurse | New-DscAdaptedResourceManifest
-            $results | Should -HaveCount 9 
+            $results | Should -HaveCount 10
         }
     }
 
@@ -373,6 +373,179 @@ Describe 'New-DscAdaptedResourceManifest' {
         It 'Throws when -Version uses a date-style version' {
             $psd1 = Join-Path (Join-Path $fixturesPath 'SimpleResource') 'SimpleResource.psd1'
             { New-DscAdaptedResourceManifest -Path $psd1 -Version '2026.05.08' } | Should -Throw '*not a valid semantic version*'
+        }
+    }
+
+    Context 'Module with fully qualified types, complex types and Description attributes' {
+
+        BeforeAll {
+            $psd1 = Join-Path (Join-Path $fixturesPath 'TypedResource') 'TypedResource.psd1'
+            $result = New-DscAdaptedResourceManifest -Path $psd1 -WarningVariable typedWarnings -WarningAction SilentlyContinue
+            $properties = $result.ManifestSchema.Embedded['properties']
+            $definitions = $result.ManifestSchema.Embedded['$defs']
+        }
+
+        It 'Returns exactly one manifest object' {
+            $result | Should -HaveCount 1
+        }
+
+        It 'Truncates a four-part module version to Major.Minor.Build' {
+            $result.Version | Should -BeExactly '1.2.3'
+        }
+
+        It 'Maps System.Boolean to boolean' {
+            $properties['Enabled']['type'] | Should -BeExactly 'boolean'
+        }
+
+        It 'Maps System.Int32 and System.UInt16 to integer' {
+            $properties['Count']['type'] | Should -BeExactly 'integer'
+            $properties['Port']['type'] | Should -BeExactly 'integer'
+        }
+
+        It 'Unwraps Nullable types' {
+            $properties['Optional']['type'] | Should -BeExactly 'boolean'
+            $properties['Limit']['type'] | Should -BeExactly 'integer'
+        }
+
+        It 'Maps System.Collections.Hashtable to object' {
+            $properties['Settings']['type'] | Should -BeExactly 'object'
+        }
+
+        It 'Maps System.DateTime to a date-time string' {
+            $properties['Expires']['type'] | Should -BeExactly 'string'
+            $properties['Expires']['format'] | Should -BeExactly 'date-time'
+        }
+
+        It 'Maps a .NET enum to a string enum' {
+            $properties['Day']['type'] | Should -BeExactly 'string'
+            $properties['Day']['enum'] | Should -Contain 'Monday'
+        }
+
+        It 'Converts a ValidateSet on a numeric property to a typed enum' {
+            $properties['KeySize']['type'] | Should -BeExactly 'integer'
+            $properties['KeySize']['enum'] | Should -Be @(1024, 2048)
+        }
+
+        It 'Puts a ValidateSet on an array property under items' {
+            $properties['Protocols']['type'] | Should -BeExactly 'array'
+            $properties['Protocols'].Contains('enum') | Should -BeFalse
+            $properties['Protocols']['items']['type'] | Should -BeExactly 'string'
+            $properties['Protocols']['items']['enum'] | Should -Be @('Http', 'Https')
+        }
+
+        It 'References a shared definition for a complex property' {
+            $properties['Primary']['$ref'] | Should -BeExactly '#/$defs/Segment'
+            $properties['Primary'].Contains('type') | Should -BeFalse
+        }
+
+        It 'References the definition under items for an array of a complex type' {
+            $properties['Segments']['type'] | Should -BeExactly 'array'
+            $properties['Segments']['items']['$ref'] | Should -BeExactly '#/$defs/Segment'
+        }
+
+        It 'Emits nested and self-referencing definitions once' {
+            $definitions.Keys | Should -Contain 'Segment'
+            $definitions.Keys | Should -Contain 'Cors'
+            $definitions['Segment']['type'] | Should -BeExactly 'object'
+            $definitions['Segment']['additionalProperties'] | Should -BeFalse
+            $definitions['Segment']['properties']['Cors']['$ref'] | Should -BeExactly '#/$defs/Cors'
+            $definitions['Segment']['properties']['Children']['items']['$ref'] | Should -BeExactly '#/$defs/Segment'
+            $definitions['Cors']['properties']['AllowCredentials']['type'] | Should -BeExactly 'boolean'
+        }
+
+        It 'Describes a class without DscProperty members by its public instance properties' {
+            $plain = $definitions['PlainSettings']['properties']
+            $plain.Keys | Should -Contain 'Region'
+            $plain.Keys | Should -Contain 'Retries'
+            $plain.Keys | Should -Not -Contain 'Internal'
+            $plain.Keys | Should -Not -Contain 'Shared'
+            $plain['Retries']['type'] | Should -BeExactly 'integer'
+        }
+
+        It 'Emits definitions without a required list' {
+            $definitions['Segment'].Contains('required') | Should -BeFalse
+        }
+
+        It 'Emits PSCredential as a shared definition' {
+            $properties['Credential']['$ref'] | Should -BeExactly '#/$defs/PSCredential'
+            $definitions['PSCredential']['type'] | Should -BeExactly 'object'
+            $definitions['PSCredential']['properties']['username']['type'] | Should -BeExactly 'string'
+            $definitions['PSCredential']['properties']['password']['type'] | Should -BeExactly 'string'
+        }
+
+        It 'Sorts the definitions by name' {
+            @($definitions.Keys) | Should -Be @($definitions.Keys | Sort-Object)
+        }
+
+        It 'Uses Description attributes for property descriptions' {
+            $properties['Name']['description'] | Should -BeExactly 'The unique name of the resource.'
+        }
+
+        It 'Uses Description attributes inside definitions' {
+            $definitions['Segment']['properties']['Name']['description'] | Should -BeExactly 'The segment name.'
+        }
+
+        It 'Does not warn about missing comment-based help when Description attributes are present' {
+            @($typedWarnings | Where-Object { $_ -like 'No comment-based help*' }) | Should -BeNullOrEmpty
+        }
+
+        It 'Does not advertise export for an instance Export() method' {
+            $result.Capabilities | Should -Contain 'get'
+            $result.Capabilities | Should -Contain 'set'
+            $result.Capabilities | Should -Contain 'test'
+            $result.Capabilities | Should -Not -Contain 'export'
+        }
+
+        It 'Marks a NotConfigurable property as readOnly' {
+            $properties['State']['readOnly'] | Should -BeTrue
+        }
+
+        It 'Serializes the definitions to JSON' {
+            $parsed = $result.ToJson() | ConvertFrom-Json
+            $parsed.schema.embedded.'$defs'.Segment.properties.Children.items.'$ref' | Should -BeExactly '#/$defs/Segment'
+        }
+    }
+
+    Context 'ModuleManifestPath parameter' {
+
+        BeforeAll {
+            $typedPsm1 = Join-Path (Join-Path $fixturesPath 'TypedResource') 'TypedResource.psm1'
+            $simplePsd1 = Join-Path (Join-Path $fixturesPath 'SimpleResource') 'SimpleResource.psd1'
+        }
+
+        It 'Takes the module metadata from the given manifest while parsing the classes from Path' {
+            $result = New-DscAdaptedResourceManifest -Path $typedPsm1 -ModuleManifestPath $simplePsd1
+            $result.Type | Should -BeExactly 'SimpleResource/TypedResource'
+            $result.Path | Should -BeExactly 'SimpleResource.psd1'
+            $result.Version | Should -BeExactly '1.0.0'
+            $result.Author | Should -BeExactly 'Microsoft'
+            $result.Description | Should -BeExactly 'A simple DSC resource for testing.'
+            $result.ManifestSchema.Embedded['title'] | Should -BeExactly 'SimpleResource/TypedResource'
+        }
+
+        It 'Applies the manifest to every file piped in' {
+            $paths = @(
+                $typedPsm1
+                (Join-Path $fixturesPath 'StandaloneResource.ps1')
+            )
+            $results = @($paths | New-DscAdaptedResourceManifest -ModuleManifestPath $simplePsd1)
+            $results | Should -HaveCount 2
+            $results.Type | Should -Contain 'SimpleResource/TypedResource'
+            $results.Type | Should -Contain 'SimpleResource/StandaloneResource'
+            $results.Path | Should -Be @('SimpleResource.psd1', 'SimpleResource.psd1')
+        }
+
+        It 'Lets -Version override the manifest version' {
+            $result = New-DscAdaptedResourceManifest -Path $typedPsm1 -ModuleManifestPath $simplePsd1 -Version '9.9.9'
+            $result.Version | Should -BeExactly '9.9.9'
+        }
+
+        It 'Throws when the module manifest does not exist' {
+            { New-DscAdaptedResourceManifest -Path $typedPsm1 -ModuleManifestPath 'C:\NonExistent\Fake.psd1' } | Should -Throw '*does not exist*'
+        }
+
+        It 'Throws when the module manifest is not a .psd1 file' {
+            { New-DscAdaptedResourceManifest -Path $typedPsm1 -ModuleManifestPath $typedPsm1 } | Should -Throw '*must be a .psd1 file*'
         }
     }
 }

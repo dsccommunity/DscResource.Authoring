@@ -77,32 +77,42 @@ BuildWorkflow:
 ####################################################
 
 Pester:
-  OutputFormat: NUnitXML
+  # Pester advanced configuration. A key that is not set uses the Sampler pipeline default.
+  Configuration:
+    # If no path is defined the default is to use all the tests under the project's
+    # tests folder. Paths can be defined to only run tests in certain folders, to run
+    # specific test files, or to specify the order tests are run.
+    Run:
+      Path:
+      # - tests/QA/module.tests.ps1
+      # - tests/QA
+      # - tests/Unit
+      # - tests/Integration
+    Filter:
+      Tag:
+      ExcludeTag:
+      #  - helpQuality
+      #  - FunctionalQuality
+      #  - TestQuality
+    Output:
+      Verbosity: Detailed
+    CodeCoverage:
+      CoveragePercentTarget: 85 # Set to 0 to bypass
+      # The profiler-based tracer that Pester 6 uses by default fails with 'Index was out of
+      # range' as soon as a PowerShell class is instantiated under Windows PowerShell 5.1.
+      # Breakpoint-based coverage works on every edition.
+      UseBreakpoints: true
+      #OutputPath: JaCoCo_$OsShortName.xml
+      #OutputEncoding: ascii
+    TestResult:
+      OutputFormat: NUnitXML
   # Excludes one or more paths from being used to calculate code coverage.
   ExcludeFromCodeCoverage:
     - Assets
     - tasks
-
-  # If no scripts are defined the default is to use all the tests under the project's
-  # tests folder or source folder (if present). Test script paths can be defined to
-  # only run tests in certain folders, or run specific test files, or can be use to
-  # specify the order tests are run.
-  Script:
-  # - tests/QA/module.tests.ps1
-  # - tests/QA
-  # - tests/Unit
-  # - tests/Integration
-  ExcludeTag:
-  #  - helpQuality
-  #  - FunctionalQuality
-  #  - TestQuality
-  Tag:
-  CodeCoverageThreshold: 85 # Set to 0 to bypass
-  #CodeCoverageOutputFile: JaCoCo_$OsShortName.xml
-  #CodeCoverageOutputFileEncoding: ascii
   # Use this if code coverage should be merged from several pipeline test jobs.
   # Any existing keys above should be replaced. See also CodeCoverage below.
-  # CodeCoverageOutputFile is the file that is created for each pipeline test job.
+  # CodeCoverage.OutputPath is the file that is created for each pipeline test job.
   #CodeCoverageOutputFile: JaCoCo_Merge.xml
 
 # Use this to merged code coverage from several pipeline test jobs.

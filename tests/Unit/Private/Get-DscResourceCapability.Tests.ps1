@@ -60,4 +60,44 @@ Describe 'Get-DscResourceCapability' {
             }
         }
     }
+
+    Context 'Class with a static Export method' {
+
+        It 'Returns the export capability' {
+            InModuleScope 'DscResource.Authoring' {
+                $fixturesPath = Join-Path (Join-Path $PSScriptRoot '..') 'Fixtures'
+                $path = Join-Path (Join-Path $fixturesPath 'MultiResource') 'MultiResource.psm1'
+                [System.Management.Automation.Language.Token[]] $tokens = $null
+                [System.Management.Automation.Language.ParseError[]] $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+                $allTypes = $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.TypeDefinitionAst] }, $false)
+                $typeAst = $allTypes | Where-Object { $_.Name -eq 'ResourceA' }
+                $capabilities = Get-DscResourceCapability -MemberAst $typeAst.Members
+
+                $capabilities | Should -Contain 'export'
+                $capabilities | Should -Contain 'delete'
+            }
+        }
+    }
+
+    Context 'Class with an instance Export method' {
+
+        It 'Does not return the export capability because dsc invokes Export on the type' {
+            InModuleScope 'DscResource.Authoring' {
+                $fixturesPath = Join-Path (Join-Path $PSScriptRoot '..') 'Fixtures'
+                $path = Join-Path (Join-Path $fixturesPath 'TypedResource') 'TypedResource.psm1'
+                [System.Management.Automation.Language.Token[]] $tokens = $null
+                [System.Management.Automation.Language.ParseError[]] $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+                $allTypes = $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.TypeDefinitionAst] }, $false)
+                $typeAst = $allTypes | Where-Object { $_.Name -eq 'TypedResource' }
+                $capabilities = Get-DscResourceCapability -MemberAst $typeAst.Members
+
+                $capabilities | Should -Contain 'get'
+                $capabilities | Should -Contain 'set'
+                $capabilities | Should -Contain 'test'
+                $capabilities | Should -Not -Contain 'export'
+            }
+        }
+    }
 }

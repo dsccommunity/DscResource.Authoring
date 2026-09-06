@@ -3,9 +3,15 @@
         Converts a PowerShell type name to its JSON Schema type definition.
 
     .DESCRIPTION
-        Maps a PowerShell type name (such as 'string', 'int', 'bool', 'datetime'
-        or an array form like 'string[]') to a hashtable describing the
-        equivalent JSON Schema type. Unknown types fall back to 'string'.
+        Maps a PowerShell type name to an ordered hashtable describing the
+        equivalent JSON Schema type. The name may be written the short way
+        ('string', 'int', 'bool') or fully qualified ('System.String',
+        'System.Boolean'), wrapped in 'Nullable[T]' or 'System.Nullable[T]',
+        declared as an array ('string[]', 'System.String[]') or as a generic
+        list ('System.Collections.Generic.List[string]'). Nullable types map to
+        their inner type, arrays and lists map to a JSON array of the element
+        type, credentials map to a reference to the shared PSCredential
+        definition, and unknown types fall back to 'string'.
 
     .PARAMETER TypeName
         The PowerShell type name to convert.
@@ -16,14 +22,22 @@
         Returns @{ type = 'boolean' }.
 
     .EXAMPLE
-        ConvertTo-JsonSchemaType -TypeName 'string[]'
+        ConvertTo-JsonSchemaType -TypeName 'System.Nullable[System.Int32]'
+
+        Returns @{ type = 'integer' }.
+
+    .EXAMPLE
+        ConvertTo-JsonSchemaType -TypeName 'System.String[]'
 
         Returns @{ type = 'array'; items = @{ type = 'string' } }.
+
+    .OUTPUTS
+        Returns an ordered hashtable object describing the JSON Schema type.
 #>
 function ConvertTo-JsonSchemaType
 {
     [CmdletBinding()]
-    [OutputType([hashtable])]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param
     (
         [Parameter(Mandatory = $true)]
@@ -31,32 +45,80 @@ function ConvertTo-JsonSchemaType
         $TypeName
     )
 
-    switch ($TypeName)
+    $name = $TypeName.Trim()
+
+    # Nullable[T] and System.Nullable[T] describe the inner type.
+    if ($name -match '^(?:System\.)?Nullable\[(.+)\]$')
     {
-        'string' { return @{ type = 'string' } }
-        'int' { return @{ type = 'integer' } }
-        'int32' { return @{ type = 'integer' } }
-        'int64' { return @{ type = 'integer' } }
-        'long' { return @{ type = 'integer' } }
-        'double' { return @{ type = 'number' } }
-        'float' { return @{ type = 'number' } }
-        'single' { return @{ type = 'number' } }
-        'decimal' { return @{ type = 'number' } }
-        'bool' { return @{ type = 'boolean' } }
-        'boolean' { return @{ type = 'boolean' } }
-        'switch' { return @{ type = 'boolean' } }
-        'hashtable' { return @{ type = 'object' } }
-        'datetime' { return @{ type = 'string'; format = 'date-time' } }
+        return ConvertTo-JsonSchemaType -TypeName $Matches[1]
+    }
+
+    # Arrays like string[] or System.String[].
+    if ($name -match '^(.+)\[\]$')
+    {
+        $innerType = ConvertTo-JsonSchemaType -TypeName $Matches[1]
+        return [ordered]@{ type = 'array'; items = $innerType }
+    }
+
+    # Generic collections like System.Collections.Generic.List[string].
+    if ($name -match '^(?:System\.Collections\.Generic\.)?(?:I?List|IEnumerable|ICollection|HashSet)\[(.+)\]$')
+    {
+        $innerType = ConvertTo-JsonSchemaType -TypeName $Matches[1]
+        return [ordered]@{ type = 'array'; items = $innerType }
+    }
+
+    # Generic dictionaries like System.Collections.Generic.Dictionary[string, string].
+    if ($name -match '^(?:System\.Collections\.Generic\.)?I?Dictionary\[.+\]$')
+    {
+        return [ordered]@{ type = 'object' }
+    }
+
+    # Fully qualified names such as System.Boolean map through their short name.
+    $shortName = ($name -split '\.')[-1]
+
+    switch ($shortName)
+    {
+        'string' { return [ordered]@{ type = 'string' } }
+        'char' { return [ordered]@{ type = 'string' } }
+        'guid' { return [ordered]@{ type = 'string' } }
+        'timespan' { return [ordered]@{ type = 'string' } }
+        'uri' { return [ordered]@{ type = 'string' } }
+        'securestring' { return [ordered]@{ type = 'string' } }
+        'int' { return [ordered]@{ type = 'integer' } }
+        'int16' { return [ordered]@{ type = 'integer' } }
+        'short' { return [ordered]@{ type = 'integer' } }
+        'int32' { return [ordered]@{ type = 'integer' } }
+        'int64' { return [ordered]@{ type = 'integer' } }
+        'long' { return [ordered]@{ type = 'integer' } }
+        'uint16' { return [ordered]@{ type = 'integer' } }
+        'ushort' { return [ordered]@{ type = 'integer' } }
+        'uint32' { return [ordered]@{ type = 'integer' } }
+        'uint' { return [ordered]@{ type = 'integer' } }
+        'uint64' { return [ordered]@{ type = 'integer' } }
+        'ulong' { return [ordered]@{ type = 'integer' } }
+        'byte' { return [ordered]@{ type = 'integer' } }
+        'sbyte' { return [ordered]@{ type = 'integer' } }
+        'double' { return [ordered]@{ type = 'number' } }
+        'float' { return [ordered]@{ type = 'number' } }
+        'single' { return [ordered]@{ type = 'number' } }
+        'decimal' { return [ordered]@{ type = 'number' } }
+        'bool' { return [ordered]@{ type = 'boolean' } }
+        'boolean' { return [ordered]@{ type = 'boolean' } }
+        'switch' { return [ordered]@{ type = 'boolean' } }
+        'switchparameter' { return [ordered]@{ type = 'boolean' } }
+        'hashtable' { return [ordered]@{ type = 'object' } }
+        'ordereddictionary' { return [ordered]@{ type = 'object' } }
+        'idictionary' { return [ordered]@{ type = 'object' } }
+        'datetime' { return [ordered]@{ type = 'string'; format = 'date-time' } }
+        'datetimeoffset' { return [ordered]@{ type = 'string'; format = 'date-time' } }
+        'pscredential' { return [ordered]@{ '$ref' = '#/$defs/PSCredential' } }
+        'object' { return [ordered]@{} }
+        'psobject' { return [ordered]@{} }
+        'pscustomobject' { return [ordered]@{} }
         default
         {
-            # arrays like string[] or int[]
-            if ($TypeName -match '^(.+)\[\]$')
-            {
-                $innerType = ConvertTo-JsonSchemaType -TypeName $Matches[1]
-                return @{ type = 'array'; items = $innerType }
-            }
             # default to string for unknown types
-            return @{ type = 'string' }
+            return [ordered]@{ type = 'string' }
         }
     }
 }

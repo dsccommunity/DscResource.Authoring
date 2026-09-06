@@ -16,6 +16,9 @@
 
         Hydrates a hashtable parsed from a .dsc.adaptedResource.json file into
         a DscAdaptedResourceManifest object.
+
+    .OUTPUTS
+        Returns a DscAdaptedResourceManifest object populated from the hashtable.
 #>
 function ConvertTo-AdaptedResourceManifest
 {

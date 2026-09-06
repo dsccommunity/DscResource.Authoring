@@ -91,9 +91,13 @@ class ExampleResource {
 - `[DscProperty(Mandatory)]` adds the property to the schema `required` list.
 - `[DscProperty(NotConfigurable)]` marks the property as `readOnly` in the
   generated JSON schema.
-- `Get()`, `Set()`, `Test()`, `Delete()`, `Export()`, `WhatIf()`, and
-  `SetHandlesExist()` determine the resource capabilities.
-- Comment-based help supplies resource and property descriptions.
+- `Get()`, `Set()`, `Test()`, `Delete()`, `WhatIf()`, `SetHandlesExist()` and
+  a static `Export()` determine the resource capabilities.
+- Property types may be short (`[string]`) or fully qualified
+  (`[System.String]`), nullable, arrays, or classes defined in the same file.
+- Comment-based help supplies resource and property descriptions; a
+  `[System.ComponentModel.Description()]` attribute on a property is used when
+  the help has no entry for it.
 
 <a name="generate" />
 

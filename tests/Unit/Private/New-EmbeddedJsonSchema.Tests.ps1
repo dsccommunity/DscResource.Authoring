@@ -298,4 +298,154 @@ Describe 'New-EmbeddedJsonSchema' {
             }
         }
     }
+
+    Context 'Description attribute precedence' {
+
+        It 'Uses the Description attribute when there is no comment-based help entry' {
+            InModuleScope 'DscResource.Authoring' {
+                $properties = [System.Collections.Generic.List[hashtable]]::new()
+                $properties.Add(@{
+                    Name        = 'Name'
+                    TypeName    = 'String'
+                    IsMandatory = $true
+                    EnumValues  = $null
+                    Description = 'From the attribute.'
+                })
+                $result = New-EmbeddedJsonSchema -ResourceName 'TestModule/TestResource' -Properties $properties
+                $result['properties']['Name']['description'] | Should -BeExactly 'From the attribute.'
+            }
+        }
+
+        It 'Prefers the comment-based help entry over the Description attribute' {
+            InModuleScope 'DscResource.Authoring' {
+                $properties = [System.Collections.Generic.List[hashtable]]::new()
+                $properties.Add(@{
+                    Name        = 'Name'
+                    TypeName    = 'String'
+                    IsMandatory = $true
+                    EnumValues  = $null
+                    Description = 'From the attribute.'
+                })
+                $classHelp = @{
+                    Synopsis    = 'A resource.'
+                    Description = 'Does stuff.'
+                    Parameters  = @{ Name = 'From help.' }
+                }
+                $result = New-EmbeddedJsonSchema -ResourceName 'TestModule/TestResource' -Properties $properties -ClassHelp $classHelp
+                $result['properties']['Name']['description'] | Should -BeExactly 'From help.'
+            }
+        }
+    }
+
+    Context 'Array properties with enum values' {
+
+        It 'Emits the enum under items for an array property' {
+            InModuleScope 'DscResource.Authoring' {
+                $properties = [System.Collections.Generic.List[hashtable]]::new()
+                $properties.Add(@{
+                    Name        = 'Protocols'
+                    TypeName    = 'System.String[]'
+                    IsArray     = $true
+                    IsMandatory = $false
+                    EnumValues  = @('Http', 'Https')
+                })
+                $result = New-EmbeddedJsonSchema -ResourceName 'TestModule/TestResource' -Properties $properties
+                $protocols = $result['properties']['Protocols']
+                $protocols['type'] | Should -BeExactly 'array'
+                $protocols.Contains('enum') | Should -BeFalse
+                $protocols['items']['type'] | Should -BeExactly 'string'
+                $protocols['items']['enum'] | Should -Be @('Http', 'Https')
+            }
+        }
+
+        It 'Does not emit $defs when no property needs a definition' {
+            InModuleScope 'DscResource.Authoring' {
+                $properties = [System.Collections.Generic.List[hashtable]]::new()
+                $properties.Add(@{
+                    Name        = 'Name'
+                    TypeName    = 'String'
+                    IsMandatory = $true
+                    EnumValues  = $null
+                })
+                $result = New-EmbeddedJsonSchema -ResourceName 'TestModule/TestResource' -Properties $properties
+                $result.Contains('$defs') | Should -BeFalse
+            }
+        }
+    }
+
+    Context 'Complex and credential types' {
+
+        BeforeAll {
+            InModuleScope 'DscResource.Authoring' {
+                $fixturesPath = Join-Path (Join-Path $PSScriptRoot '..') 'Fixtures'
+                $path = Join-Path (Join-Path $fixturesPath 'TypedResource') 'TypedResource.psm1'
+                [System.Management.Automation.Language.Token[]] $tokens = $null
+                [System.Management.Automation.Language.ParseError[]] $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+                $allTypes = $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.TypeDefinitionAst] }, $false)
+                $typeAst = $allTypes | Where-Object { $_.Name -eq 'TypedResource' }
+                $properties = Get-DscResourceProperty -AllTypeDefinitions $allTypes -TypeDefinitionAst $typeAst
+
+                $script:typedSchema = New-EmbeddedJsonSchema -ResourceName 'TypedResource/TypedResource' `
+                    -Properties $properties -AllTypeDefinitions $allTypes
+            }
+        }
+
+        It 'Adds a $defs section' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:typedSchema.Contains('$defs') | Should -BeTrue
+            }
+        }
+
+        It 'References complex properties by $ref' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:typedSchema['properties']['Primary']['$ref'] | Should -BeExactly '#/$defs/Segment'
+                $script:typedSchema['$defs']['Segment']['properties']['Name']['type'] | Should -BeExactly 'string'
+            }
+        }
+
+        It 'Wraps arrays of complex types under items' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:typedSchema['properties']['Segments']['type'] | Should -BeExactly 'array'
+                $script:typedSchema['properties']['Segments']['items']['$ref'] | Should -BeExactly '#/$defs/Segment'
+            }
+        }
+
+        It 'Adds nested definitions once' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:typedSchema['$defs']['Segment']['properties']['Cors']['$ref'] | Should -BeExactly '#/$defs/Cors'
+                $script:typedSchema['$defs']['Segment']['properties']['Children']['items']['$ref'] | Should -BeExactly '#/$defs/Segment'
+                $script:typedSchema['$defs']['Cors']['properties']['AllowedOrigins']['type'] | Should -BeExactly 'array'
+            }
+        }
+
+        It 'Adds a PSCredential definition' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:typedSchema['properties']['Credential']['$ref'] | Should -BeExactly '#/$defs/PSCredential'
+                $script:typedSchema['$defs']['PSCredential']['properties'].Keys | Should -Contain 'username'
+                $script:typedSchema['$defs']['PSCredential']['properties'].Keys | Should -Contain 'password'
+            }
+        }
+
+        It 'Does not emit required inside definitions' {
+            InModuleScope 'DscResource.Authoring' {
+                foreach ($name in $script:typedSchema['$defs'].Keys)
+                {
+                    $script:typedSchema['$defs'][$name].Contains('required') | Should -BeFalse
+                }
+            }
+        }
+
+        It 'Keeps the top-level required list' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:typedSchema['required'] | Should -Be @('Name')
+            }
+        }
+
+        It 'Sorts the definitions by name' {
+            InModuleScope 'DscResource.Authoring' {
+                @($script:typedSchema['$defs'].Keys) | Should -Be @($script:typedSchema['$defs'].Keys | Sort-Object)
+            }
+        }
+    }
 }
