@@ -1,3 +1,5 @@
+<sup>*DscResource.Authoring v#.#.#*</sup>
+
 `DscResource.Authoring` is a PowerShell module for authoring Microsoft Desired
 State Configuration (DSC) resources. It helps module authors create DSC v3
 resource manifests for PowerShell class-based DSC resources and work with DSC
@@ -36,21 +38,22 @@ Microsoft DSC v3.
 
 ## Why use DscResource.Authoring?
 
-- **Automate manifest generation** — create adapted resource manifests from
-	existing PowerShell class-based DSC resources.
-- **Use class metadata** — derive schema properties from `[DscProperty()]`
-	attributes, enums, property types, and class methods.
-- **Improve schema output** — use comment-based help and property overrides to
-	produce clearer JSON schema descriptions and constraints.
-- **Bundle manifests** — combine adapted resource manifests into a DSC resource
-	manifest list.
-- **Improve DSC discovery and execution** — produce manifest files that give
-	`dsc.exe` resource metadata and schema information before it invokes the
-	resource.
-- **Publish with modules** — ship adapted resource manifests in your module so
-	the PowerShell discovery extension can find them through `$env:PSModulePath`.
-- **Support resource schema commands** — provide schema context for commands
-	such as `dsc resource schema --resource <resource-type>`.
+- **Automate manifest generation** - create adapted resource manifests
+  from existing PowerShell class-based DSC resources.
+- **Use class metadata** - derive schema properties from `[DscProperty()]`
+  attributes, enums, property types, and class methods.
+- **Improve schema output** - use comment-based help and property
+  overrides to produce clearer JSON schema descriptions and constraints.
+- **Bundle manifests** - combine adapted resource manifests into a
+  DSC resource manifest list.
+- **Improve DSC discovery and execution** - produce manifest files that
+  give `dsc.exe` resource metadata and schema information before it invokes the
+  resource.
+- **Publish with modules** - ship adapted resource manifests in your
+  module so the PowerShell discovery extension can find them through
+  `$env:PSModulePath`.
+- **Support resource schema commands** - provide schema context for
+  commands such as `dsc resource schema --resource <resource-type>`.
 
 The diagram below shows the concrete differences between running a PowerShell
 DSC resource with and without an adapted resource manifest across four areas:
