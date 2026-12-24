@@ -1,3 +1,5 @@
+<sup>*DscResource.Authoring v#.#.#*</sup>
+
 `DscResource.Authoring` is a PowerShell module for authoring Microsoft Desired
 State Configuration (DSC) resources. It helps module authors create DSC v3
 resource manifests for PowerShell class-based DSC resources and work with DSC
