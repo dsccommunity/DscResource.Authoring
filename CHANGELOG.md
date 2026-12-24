@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed the `pack` workflow to prepare the wiki for deployment and create `WikiContent.zip`. The wiki home page now shows the module version.
 - Fixed build dependency restoration to use the configured PowerShell repository with PSResourceGet.
 - Fixed build task import so module aliases are correctly exported when the module is loaded.
 - Fixed `[ValidateSet()]` attributes on `[string]` DSC properties now being correctly emitted as `enum` in the generated JSON schema.
