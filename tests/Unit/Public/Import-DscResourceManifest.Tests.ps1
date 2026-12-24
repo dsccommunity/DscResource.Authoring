@@ -45,9 +45,10 @@ Describe 'Import-DscResourceManifest' {
             $result.AdaptedResources[0]['requireAdapter'] | Should -BeExactly 'Microsoft.Adapter/PowerShell'
         }
 
-        It 'Imports adapted resource schema with embedded key' {
+        It 'Imports an adapted resource schema wrapped in embedded as the schema itself' {
             $result.AdaptedResources[0]['schema'] | Should -Not -BeNullOrEmpty
-            $result.AdaptedResources[0]['schema']['embedded'] | Should -Not -BeNullOrEmpty
+            $result.AdaptedResources[0]['schema'].Contains('embedded') | Should -BeFalse
+            $result.AdaptedResources[0]['schema']['properties'] | Should -Not -BeNullOrEmpty
         }
 
         It 'Imports one command-based resource' {

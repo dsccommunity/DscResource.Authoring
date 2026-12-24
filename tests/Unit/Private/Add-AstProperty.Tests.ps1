@@ -329,4 +329,78 @@ Describe 'Add-AstProperty' {
             }
         }
     }
+
+    Context 'Enum metadata' {
+
+        BeforeAll {
+            InModuleScope 'DscResource.Authoring' {
+                $fixturesPath = Join-Path (Join-Path $PSScriptRoot '..') 'Fixtures'
+                $path = Join-Path (Join-Path $fixturesPath 'CompatResource') 'CompatResource.psm1'
+                [System.Management.Automation.Language.Token[]] $tokens = $null
+                [System.Management.Automation.Language.ParseError[]] $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+                $allTypes = $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.TypeDefinitionAst] }, $false)
+                $typeAst = $allTypes | Where-Object { $_.Name -eq 'CompatResource' }
+
+                $properties = [System.Collections.Generic.List[hashtable]]::new()
+                Add-AstProperty -AllTypeDefinitions $allTypes -TypeAst $typeAst -Properties $properties
+
+                $script:compatProperties = @{}
+                foreach ($property in $properties)
+                {
+                    $script:compatProperties[$property.Name] = $property
+                }
+            }
+        }
+
+        It 'Marks an enum defined in the file as an enum and returns its members' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatProperties['Mode'].IsEnum | Should -BeTrue
+                $script:compatProperties['Mode'].EnumValues | Should -Be @('Fast', 'Slow')
+                $script:compatProperties['Mode'].IgnoreCase | Should -BeTrue
+            }
+        }
+
+        It 'Marks an array of an enum as an enum' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatProperties['Modes'].IsEnum | Should -BeTrue
+                $script:compatProperties['Modes'].IsArray | Should -BeTrue
+                $script:compatProperties['Modes'].EnumValues | Should -Be @('Fast', 'Slow')
+            }
+        }
+
+        It 'Returns no members for a Flags enum defined in the file' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatProperties['Access'].IsEnum | Should -BeTrue
+                $script:compatProperties['Access'].EnumValues | Should -BeNullOrEmpty
+            }
+        }
+
+        It 'Returns no members for a .NET Flags enum' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatProperties['Attributes'].IsEnum | Should -BeTrue
+                $script:compatProperties['Attributes'].EnumValues | Should -BeNullOrEmpty
+            }
+        }
+
+        It 'Does not mark a string with a ValidateSet as an enum' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatProperties['State'].IsEnum | Should -BeFalse
+                $script:compatProperties['State'].EnumValues | Should -Be @('Not Configured', 'Enabled')
+            }
+        }
+
+        It 'Ignores case for a ValidateSet by default' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatProperties['State'].IgnoreCase | Should -BeTrue
+            }
+        }
+
+        It 'Reads IgnoreCase = $false from a ValidateSet without adding it to the values' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatProperties['Size'].IgnoreCase | Should -BeFalse
+                $script:compatProperties['Size'].EnumValues | Should -Be @('Small', 'Large')
+            }
+        }
+    }
 }

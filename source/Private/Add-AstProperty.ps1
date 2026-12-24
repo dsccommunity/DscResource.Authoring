@@ -12,9 +12,13 @@
         For every property the element type is resolved by stripping an array
         suffix and unwrapping Nullable[T]. When that element type is an enum
         defined in the same file, or a .NET enum that can be reflected, the enum
-        member names are returned as EnumValues. When it is a class defined in
+        member names are returned as EnumValues and IsEnum is set. A [Flags()]
+        enum accepts combinations of its members, so it is marked as an enum
+        but returns no EnumValues. When the element type is a class defined in
         the same file, its name is returned as ComplexTypeName so the schema can
-        reference a shared definition for it.
+        reference a shared definition for it. IgnoreCase tells whether
+        PowerShell compares the EnumValues without regard to case, which it does
+        unless [ValidateSet()] sets IgnoreCase to false.
 
     .PARAMETER AllTypeDefinitions
         All type definition AST nodes discovered in the script. Used to resolve
@@ -27,8 +31,8 @@
     .PARAMETER Properties
         The list to which property hashtables are added. Each hashtable contains
         the property Name, TypeName, IsArray, IsKey, IsMandatory,
-        IsNotConfigurable, EnumValues, PatternValue, ComplexTypeName and
-        Description.
+        IsNotConfigurable, EnumValues, IsEnum, IgnoreCase, PatternValue,
+        ComplexTypeName and Description.
 
     .PARAMETER AllProperties
         Collect every public instance property instead of only those decorated
@@ -97,6 +101,7 @@ function Add-AstProperty
         $isMandatory = $false
         $isNotConfigurable = $false
         $validateSetValues = $null
+        $validateSetIgnoreCase = $true
         $validatePatternValue = $null
         $description = $null
         foreach ($attr in $propertyAst.Attributes)
@@ -118,6 +123,23 @@ function Add-AstProperty
             if ($attr.TypeName.Name -eq 'ValidateSet')
             {
                 $validateSetValues = @($attr.PositionalArguments | ForEach-Object { $_.Value })
+                foreach ($namedArg in $attr.NamedArguments)
+                {
+                    if ($namedArg.ArgumentName -ne 'IgnoreCase' -or $namedArg.ExpressionOmitted)
+                    {
+                        continue
+                    }
+
+                    try
+                    {
+                        $validateSetIgnoreCase = [bool] $namedArg.Argument.SafeGetValue()
+                    }
+                    catch
+                    {
+                        # The value is not a constant. Keep the default, which accepts more values.
+                        $validateSetIgnoreCase = $true
+                    }
+                }
             }
 
             if ($attr.TypeName.Name -eq 'ValidatePattern')
@@ -181,6 +203,8 @@ function Add-AstProperty
 
         # check if the type is an enum or a class defined in the same file
         $enumValues = $null
+        $isEnum = $false
+        $ignoreCase = $true
         $complexTypeName = $null
         $enumAst = $AllTypeDefinitions | Where-Object {
             $_.Name -eq $elementTypeName -and $_.IsEnum
@@ -191,7 +215,14 @@ function Add-AstProperty
 
         if ($enumAst)
         {
-            $enumValues = @($enumAst.Members | ForEach-Object { $_.Name })
+            $isEnum = $true
+            $isFlagsEnum = [bool] (@($enumAst)[0].Attributes | Where-Object {
+                    $_.TypeName.Name -match '^(System\.)?Flags(Attribute)?$'
+                })
+            if (-not $isFlagsEnum)
+            {
+                $enumValues = @(@($enumAst)[0].Members | ForEach-Object { $_.Name })
+            }
         }
         elseif ($classAst)
         {
@@ -200,6 +231,7 @@ function Add-AstProperty
         elseif ($validateSetValues)
         {
             $enumValues = $validateSetValues
+            $ignoreCase = $validateSetIgnoreCase
         }
         elseif ($null -ne $elementTypeAst)
         {
@@ -216,7 +248,11 @@ function Add-AstProperty
 
             if ($null -ne $reflectionType -and $reflectionType.IsEnum)
             {
-                $enumValues = @([System.Enum]::GetNames($reflectionType))
+                $isEnum = $true
+                if (-not $reflectionType.IsDefined([System.FlagsAttribute], $false))
+                {
+                    $enumValues = @([System.Enum]::GetNames($reflectionType))
+                }
             }
         }
 
@@ -228,6 +264,8 @@ function Add-AstProperty
                 IsMandatory       = $isMandatory -or $isKey
                 IsNotConfigurable = $isNotConfigurable
                 EnumValues        = $enumValues
+                IsEnum            = $isEnum
+                IgnoreCase        = $ignoreCase
                 PatternValue      = $validatePatternValue
                 ComplexTypeName   = $complexTypeName
                 Description       = $description

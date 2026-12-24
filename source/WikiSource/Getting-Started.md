@@ -91,8 +91,12 @@ class ExampleResource {
 - `[DscProperty(Mandatory)]` adds the property to the schema `required` list.
 - `[DscProperty(NotConfigurable)]` marks the property as `readOnly` in the
   generated JSON schema.
-- `Get()`, `Set()`, `Test()`, `Delete()`, `WhatIf()`, `SetHandlesExist()` and
-  a static `Export()` determine the resource capabilities.
+- `Get()`, `Set()`, `Test()`, `WhatIf()`, `SetHandlesExist()` and a static
+  `Export()` determine the resource capabilities. `WhatIf()` is emitted as
+  `setWhatIf`, the name DSC uses. `Delete()` is not emitted as a capability,
+  because the PowerShell adapters cannot invoke it; a warning tells you so.
+- Property names are written the way the PowerShell adapter returns them:
+  `Name` becomes `name` and `IPAddress` becomes `ipAddress`.
 - Property types may be short (`[string]`) or fully qualified
   (`[System.String]`), nullable, arrays, or classes defined in the same file.
 - Comment-based help supplies resource and property descriptions; a

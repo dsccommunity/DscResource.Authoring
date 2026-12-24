@@ -5,6 +5,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The schema of a generated adapted resource manifest now has the shape DSC and the PowerShell adapters consume. It is written directly under `schema` instead of `schema.embedded`, uses the canonical property names the adapter returns (`Name` becomes `name`, `IPAddress` becomes `ipAddress`), declares the adapter-owned `_inDesiredState` property and adds the `x-dsc-getRequired` and `x-dsc-outputSchema` keywords. DSC ignored the wrapped schema, so it validated nothing. Existing manifests have to be generated again; a property override can name a property either way.
+- The schema no longer rejects values that PowerShell accepts. Enum and `[ValidateSet()]` values are emitted as an `anyOf` of the `enum` and a case-insensitive `pattern` (a plain `enum` is kept for `IgnoreCase = $false`), a `[Flags()]` enum lists no values, `timespan` and `version` accept a string or an object, and a type the module does not know accepts any value instead of only a string.
+
+### Fixed
+
+- Fixed the capability of a `WhatIf()` method, which is now `setWhatIf`. DSC does not know the `whatIf` value and refused to load the manifest, and every other entry of a manifest list with it.
+- Fixed the `delete` capability being emitted for a `Delete()` method. The PowerShell adapters have no delete operation, so DSC routed an instance with `_exist` set to `false` to an operation that fails. A warning is written instead.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added

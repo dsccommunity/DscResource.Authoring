@@ -131,10 +131,11 @@ Describe 'ConvertTo-JsonSchemaType' {
 
     Context 'Unknown types' {
 
-        It 'Falls back to { type = string } for unknown type names' {
+        It 'Returns an empty schema that accepts any value for unknown type names' {
             InModuleScope 'DscResource.Authoring' {
                 $result = ConvertTo-JsonSchemaType -TypeName 'SomeCustomClass'
-                $result['type'] | Should -BeExactly 'string'
+                $result | Should -BeOfType ([System.Collections.Specialized.OrderedDictionary])
+                $result.Count | Should -Be 0
             }
         }
     }
@@ -158,7 +159,7 @@ Describe 'ConvertTo-JsonSchemaType' {
             @{ TypeName = 'System.Collections.Specialized.OrderedDictionary'; Expected = 'object' }
             @{ TypeName = 'System.Security.SecureString'; Expected = 'string' }
             @{ TypeName = 'System.Guid'; Expected = 'string' }
-            @{ TypeName = 'System.TimeSpan'; Expected = 'string' }
+
             @{ TypeName = 'System.Char'; Expected = 'string' }
         ) {
             InModuleScope 'DscResource.Authoring' -Parameters @{ TypeName = $TypeName; Expected = $Expected } {
@@ -238,6 +239,80 @@ Describe 'ConvertTo-JsonSchemaType' {
                 $result = ConvertTo-JsonSchemaType -TypeName 'PSCredential[]'
                 $result['type'] | Should -BeExactly 'array'
                 $result['items']['$ref'] | Should -BeExactly '#/$defs/PSCredential'
+            }
+        }
+    }
+
+    Context 'Types that serialize as an object' {
+
+        It 'Maps <TypeName> to a string or an object' -ForEach @(
+            @{ TypeName = 'timespan' }
+            @{ TypeName = 'System.TimeSpan' }
+            @{ TypeName = 'version' }
+            @{ TypeName = 'System.Version' }
+        ) {
+            InModuleScope 'DscResource.Authoring' -Parameters @{ TypeName = $TypeName } {
+                $result = ConvertTo-JsonSchemaType -TypeName $TypeName
+                $result['type'] | Should -Be @('string', 'object')
+            }
+        }
+
+        It 'Maps CimInstance to object' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'Microsoft.Management.Infrastructure.CimInstance'
+                $result['type'] | Should -BeExactly 'object'
+            }
+        }
+    }
+
+    Context 'Output schema types' {
+
+        It 'Maps SecureString to an object' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'System.Security.SecureString' -ForOutput
+                $result['type'] | Should -BeExactly 'object'
+            }
+        }
+
+        It 'Maps PSCredential to an object without a reference' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'PSCredential' -ForOutput
+                $result['type'] | Should -BeExactly 'object'
+                $result.Contains('$ref') | Should -BeFalse
+            }
+        }
+
+        It 'Lets a nullable type return null' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'System.Nullable[System.Int32]' -ForOutput
+                $result['type'] | Should -Be @('integer', 'null')
+            }
+        }
+
+        It 'Does not add null to a nullable type of the desired state' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'System.Nullable[System.Int32]'
+                $result['type'] | Should -BeExactly 'integer'
+            }
+        }
+
+        It 'Lets the items of an array of a nullable type return null' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = ConvertTo-JsonSchemaType -TypeName 'Nullable[int][]' -ForOutput
+                $result['type'] | Should -BeExactly 'array'
+                $result['items']['type'] | Should -Be @('integer', 'null')
+            }
+        }
+
+        It 'Keeps the type of <TypeName>' -ForEach @(
+            @{ TypeName = 'string'; Expected = 'string' }
+            @{ TypeName = 'int'; Expected = 'integer' }
+            @{ TypeName = 'bool'; Expected = 'boolean' }
+            @{ TypeName = 'hashtable'; Expected = 'object' }
+        ) {
+            InModuleScope 'DscResource.Authoring' -Parameters @{ TypeName = $TypeName; Expected = $Expected } {
+                $result = ConvertTo-JsonSchemaType -TypeName $TypeName -ForOutput
+                $result['type'] | Should -BeExactly $Expected
             }
         }
     }

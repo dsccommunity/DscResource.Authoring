@@ -113,13 +113,22 @@ The generated schema fragment:
 
 ```json
 {
-  "Name": { "type": "string", "title": "Name" },
-  "Enabled": { "type": "boolean", "title": "Enabled" },
-  "Limit": { "type": "integer", "title": "Limit" },
-  "Tags": { "type": "array", "items": { "type": "string" }, "title": "Tags" },
-  "Credential": { "$ref": "#/$defs/PSCredential", "title": "Credential" }
+  "name": { "type": "string", "title": "Name" },
+  "enabled": { "type": "boolean", "title": "Enabled" },
+  "limit": { "type": "integer", "title": "Limit" },
+  "tags": { "type": "array", "items": { "type": "string" }, "title": "Tags" },
+  "credential": { "$ref": "#/$defs/PSCredential", "title": "Credential" }
 }
 ```
+
+Property names are the canonical names the PowerShell adapter returns, so
+`Name` becomes `name` and `IPAddress` becomes `ipAddress`. DSC validates the
+state a resource returns against the schema, which is why the names have to
+match. The declared name is kept as the `title`.
+
+A type the module does not know, such as a class from another module, gets no
+`type` keyword and accepts any value. PowerShell validates it when DSC invokes
+the resource.
 
 A credential property references one shared definition with `username` and
 `password` string properties, which is the shape the PowerShell adapter turns
@@ -164,8 +173,8 @@ The generated schema fragment:
 ```json
 {
   "properties": {
-    "Primary": { "$ref": "#/$defs/Segment", "title": "Primary" },
-    "Segments": {
+    "primary": { "$ref": "#/$defs/Segment", "title": "Primary" },
+    "segments": {
       "type": "array",
       "items": { "$ref": "#/$defs/Segment" },
       "title": "Segments"
@@ -186,7 +195,9 @@ The generated schema fragment:
 
 Definitions list the `[DscProperty()]` members of the class. A class without
 `[DscProperty()]` members is described by its public instance properties.
-Definitions carry no `required` list.
+Definitions carry no `required` list. The properties of a nested class keep
+their declared names, because the adapter only renames the properties of the
+resource itself.
 
 <a name="description-attribute" />
 
@@ -212,7 +223,7 @@ The generated schema fragment:
 
 ```json
 {
-  "Name": {
+  "name": {
     "type": "string",
     "title": "Name",
     "description": "The unique name of the resource."
@@ -228,7 +239,8 @@ both exist.
 ## Override schema descriptions
 
 Use `New-DscPropertyOverride` and `Update-DscAdaptedResourceManifest` when the
-generated schema needs more specific text:
+generated schema needs more specific text. `-Name` takes the property name as
+it is declared on the class (`Name`) or as it appears in the schema (`name`):
 
 ```powershell
 $overrides = @(
@@ -278,7 +290,7 @@ schema:
 
 ```json
 {
-  "Status": {
+  "status": {
     "type": "string",
     "title": "Status",
     "readOnly": true,
@@ -293,8 +305,8 @@ schema:
 
 Decorate a `[string]` property with `[ValidateSet()]` to restrict the values
 a caller may supply. `DscResource.Authoring` reads the allowed values from the
-AST and emits them as a JSON Schema `enum` array, so DSC and schema-aware
-editors enforce the constraint before the resource runs.
+AST and emits them in the JSON schema, so DSC and schema-aware editors enforce
+the constraint before the resource runs.
 
 ```powershell
 [DscResource()]
@@ -319,23 +331,37 @@ The generated schema fragment for those two properties:
 
 ```json
 {
-  "Ensure": {
+  "ensure": {
     "type": "string",
-    "enum": ["Present", "Absent"],
+    "anyOf": [
+      { "enum": ["Present", "Absent"] },
+      { "pattern": "^(?i:Present|Absent)$" }
+    ],
     "title": "Ensure"
   },
-  "Priority": {
+  "priority": {
     "type": "string",
-    "enum": ["Low", "Medium", "High"],
+    "anyOf": [
+      { "enum": ["Low", "Medium", "High"] },
+      { "pattern": "^(?i:Low|Medium|High)$" }
+    ],
     "title": "Priority"
   }
 }
 ```
 
-A PowerShell `enum` type defined in the same file is handled identically —
-you do not need `[ValidateSet()]` when an `enum` type is already used.
+PowerShell compares the values of a `[ValidateSet()]` without regard to case,
+so `present` is as valid as `Present`. A plain `enum` is case-sensitive and
+would reject it. The `enum` gives editors the values to complete and the
+`pattern` accepts the other spellings. A `[ValidateSet()]` that sets
+`IgnoreCase = $false` is emitted as a plain `enum`.
 
-On an array property the `enum` is emitted under `items`. On a numeric or
+A PowerShell `enum` type defined in the same file is handled identically —
+you do not need `[ValidateSet()]` when an `enum` type is already used. A
+`[Flags()]` enum accepts combinations of its members, so it is emitted as a
+string without a list of values.
+
+On an array property the values are emitted under `items`. On a numeric or
 boolean property the values are converted to the mapped type, so
 `[ValidateSet('0', '1')] [System.Int32] $Level` becomes
 `{ "type": "integer", "enum": [0, 1] }` and a configuration can carry the
@@ -369,7 +395,7 @@ The generated schema fragment:
 
 ```json
 {
-  "CorrelationId": {
+  "correlationId": {
     "type": "string",
     "pattern": "^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$",
     "title": "CorrelationId"
@@ -378,7 +404,7 @@ The generated schema fragment:
 ```
 
 When a property has both `[ValidateSet()]` and `[ValidatePattern()]`, the
-`enum` keyword takes precedence and `pattern` is not emitted.
+values of the set take precedence and the `[ValidatePattern()]` is not emitted.
 
 ### .NET-specific regex constructs
 

@@ -56,13 +56,59 @@ Describe 'ConvertTo-JsonSchemaProperty' {
 
     Context 'Enum values' {
 
-        It 'Emits a string enum for a scalar property' {
+        It 'Emits the values and a case-insensitive pattern for a scalar property' {
             InModuleScope 'DscResource.Authoring' {
                 $definitions = [ordered]@{}
                 $result = ConvertTo-JsonSchemaProperty -Property @{ Name = 'Ensure'; TypeName = 'string'; EnumValues = @('Present', 'Absent') } -Definitions $definitions
 
                 $result['type'] | Should -BeExactly 'string'
+                $result.Contains('enum') | Should -BeFalse
+                $result['anyOf'] | Should -HaveCount 2
+                $result['anyOf'][0]['enum'] | Should -Be @('Present', 'Absent')
+                $result['anyOf'][1]['pattern'] | Should -BeExactly '^(?i:Present|Absent)$'
+            }
+        }
+
+        It 'Emits a pattern that accepts the values in any case' {
+            InModuleScope 'DscResource.Authoring' {
+                $definitions = [ordered]@{}
+                $result = ConvertTo-JsonSchemaProperty -Property @{ Name = 'Ensure'; TypeName = 'string'; EnumValues = @('Present', 'Absent') } -Definitions $definitions
+
+                # The inline group is .NET syntax too, so the pattern can be exercised here.
+                'present' | Should -Match $result['anyOf'][1]['pattern']
+                'ABSENT' | Should -Match $result['anyOf'][1]['pattern']
+                'Presents' | Should -Not -Match $result['anyOf'][1]['pattern']
+            }
+        }
+
+        It 'Escapes regex characters in the values but leaves a space as it is' {
+            InModuleScope 'DscResource.Authoring' {
+                $definitions = [ordered]@{}
+                $result = ConvertTo-JsonSchemaProperty -Property @{ Name = 'Mode'; TypeName = 'string'; EnumValues = @('Not Configured', 'C++', 'a.b') } -Definitions $definitions
+
+                $result['anyOf'][1]['pattern'] | Should -BeExactly '^(?i:Not Configured|C\+\+|a\.b)$'
+            }
+        }
+
+        It 'Emits a plain enum when the ValidateSet is case-sensitive' {
+            InModuleScope 'DscResource.Authoring' {
+                $definitions = [ordered]@{}
+                $result = ConvertTo-JsonSchemaProperty -Property @{ Name = 'Ensure'; TypeName = 'string'; EnumValues = @('Present', 'Absent'); IgnoreCase = $false } -Definitions $definitions
+
+                $result['type'] | Should -BeExactly 'string'
                 $result['enum'] | Should -Be @('Present', 'Absent')
+                $result.Contains('anyOf') | Should -BeFalse
+            }
+        }
+
+        It 'Emits a string without values for a Flags enum' {
+            InModuleScope 'DscResource.Authoring' {
+                $definitions = [ordered]@{}
+                $result = ConvertTo-JsonSchemaProperty -Property @{ Name = 'Access'; TypeName = 'FileAccess'; IsEnum = $true } -Definitions $definitions
+
+                $result['type'] | Should -BeExactly 'string'
+                $result.Contains('enum') | Should -BeFalse
+                $result.Contains('anyOf') | Should -BeFalse
             }
         }
 
@@ -74,7 +120,8 @@ Describe 'ConvertTo-JsonSchemaProperty' {
                 $result['type'] | Should -BeExactly 'array'
                 $result.Contains('enum') | Should -BeFalse
                 $result['items']['type'] | Should -BeExactly 'string'
-                $result['items']['enum'] | Should -Be @('Http', 'Https')
+                $result['items']['anyOf'][0]['enum'] | Should -Be @('Http', 'Https')
+                $result['items']['anyOf'][1]['pattern'] | Should -BeExactly '^(?i:Http|Https)$'
             }
         }
 
@@ -200,7 +247,9 @@ Describe 'ConvertTo-JsonSchemaProperty' {
                 $definitions = [ordered]@{}
                 $result = ConvertTo-JsonSchemaProperty -Property @{ Name = 'Primary'; TypeName = 'Segment'; ComplexTypeName = 'Segment' } -Definitions $definitions
 
-                $result['type'] | Should -BeExactly 'string'
+                # The type map does not know the class, so the property accepts any value.
+                $result.Contains('type') | Should -BeFalse
+                $result.Contains('$ref') | Should -BeFalse
                 $definitions.Count | Should -Be 0
             }
         }
