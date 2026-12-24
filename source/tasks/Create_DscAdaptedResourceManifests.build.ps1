@@ -170,7 +170,8 @@ task Create_DscAdaptedResourceManifests {
 
         Write-Build -Color 'DarkGray' -Text "`tWriting '$outputFilePath'..."
 
-        $manifest.ToJson() | Set-Content -Path $outputFilePath -Encoding 'UTF8' -Force
+        # Write UTF-8 without a byte order mark on every PowerShell edition; dsc parses the file as JSON.
+        [System.IO.File]::WriteAllText($outputFilePath, $manifest.ToJson(), [System.Text.UTF8Encoding]::new($false))
 
         Write-Build -Color 'Green' -Text "`tCreated adapted resource manifest '$outputFileName'."
     }

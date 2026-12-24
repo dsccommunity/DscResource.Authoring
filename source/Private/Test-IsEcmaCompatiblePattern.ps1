@@ -33,6 +33,10 @@
         Test-IsEcmaCompatiblePattern -Pattern '^\A[a-z]+\Z$'
 
         Returns $false — `\A` and `\Z` are .NET-only anchors.
+
+    .OUTPUTS
+        Returns a boolean object: $true when the pattern uses only ECMA 262
+        compatible syntax, otherwise $false.
 #>
 function Test-IsEcmaCompatiblePattern
 {

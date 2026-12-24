@@ -16,8 +16,8 @@
         Override the property title text.
 
     .PARAMETER JsonSchema
-        A hashtable of JSON schema keywords to merge into the property definition
-        (e.g., anyOf, oneOf, default, minimum, maximum, pattern, format).
+        A hashtable or ordered dictionary of JSON schema keywords to merge into the
+        property definition (e.g., anyOf, oneOf, default, minimum, maximum, pattern, format).
 
     .PARAMETER RemoveKeys
         An array of JSON schema key names to remove from the property before merging
@@ -73,7 +73,7 @@ function New-DscPropertyOverride
         $Title,
 
         [Parameter()]
-        [hashtable]
+        [System.Collections.IDictionary]
         $JsonSchema,
 
         [Parameter()]

@@ -3,11 +3,16 @@
 1. <a href="#overview">Overview</a>
 1. <a href="#single-module">Generate manifests for one module</a>
 1. <a href="#all-modules">Generate manifests for multiple modules</a>
+1. <a href="#source-files">Generate manifests from resource source files</a>
+1. <a href="#property-types">Declare property types</a>
+1. <a href="#complex-types">Describe nested values with classes</a>
+1. <a href="#description-attribute">Describe properties with the Description attribute</a>
 1. <a href="#override-description">Override schema descriptions</a>
 1. <a href="#json-schema">Add JSON schema constraints</a>
 1. <a href="#readonly">Generate read-only properties</a>
 1. <a href="#validateset">Restrict property values with ValidateSet</a>
 1. <a href="#validatepattern">Validate property format with ValidatePattern</a>
+1. <a href="#export">Advertise export with a static Export method</a>
 1. <a href="#publish">Publish manifests with a module</a>
 
 <a name="overview" />
@@ -50,6 +55,173 @@ Get-ChildItem -Path ./Modules -Filter *.psd1 -Recurse |
         $_.ToJson() | Set-Content -Path ./resources.dsc.manifests.json
     }
 ```
+
+<a name="source-files" />
+
+## Generate manifests from resource source files
+
+A module that keeps one source file per resource can generate the manifests
+from those files while naming them after the built module. `-ModuleManifestPath`
+supplies the module name, version, author, description and the `path` of the
+manifest; the classes are still parsed from each file:
+
+```powershell
+Get-ChildItem -Path ./source/Resources -Filter *.psm1 -Recurse |
+    New-DscAdaptedResourceManifest -ModuleManifestPath ./output/MyModule/MyModule.psd1 |
+    ForEach-Object {
+        $fileName = '{0}.dsc.adaptedResource.json' -f ($_.Type -replace '/', '.')
+        $_.ToJson() | Set-Content -Path (Join-Path ./output/MyModule $fileName)
+    }
+```
+
+Every manifest carries `type: MyModule/<Class>` and `path: MyModule.psd1`. A
+four-part `ModuleVersion` such as `1.2.3.4` is written as `1.2.3`, because the
+manifest requires a semantic version.
+
+<a name="property-types" />
+
+## Declare property types
+
+Property types may be written the short way or fully qualified, wrapped in
+`Nullable[T]`, or declared as arrays. All of these map to the expected JSON
+schema types:
+
+```powershell
+[DscResource()]
+class MyResource
+{
+    [DscProperty(Key)]
+    [System.String] $Name
+
+    [DscProperty()]
+    [System.Boolean] $Enabled
+
+    [DscProperty()]
+    [System.Nullable[System.Int32]] $Limit
+
+    [DscProperty()]
+    [System.String[]] $Tags
+
+    [DscProperty()]
+    [System.Management.Automation.PSCredential] $Credential
+
+    # ...
+}
+```
+
+The generated schema fragment:
+
+```json
+{
+  "Name": { "type": "string", "title": "Name" },
+  "Enabled": { "type": "boolean", "title": "Enabled" },
+  "Limit": { "type": "integer", "title": "Limit" },
+  "Tags": { "type": "array", "items": { "type": "string" }, "title": "Tags" },
+  "Credential": { "$ref": "#/$defs/PSCredential", "title": "Credential" }
+}
+```
+
+A credential property references one shared definition with `username` and
+`password` string properties, which is the shape the PowerShell adapter turns
+into a `PSCredential`.
+
+<a name="complex-types" />
+
+## Describe nested values with classes
+
+A property typed as a class defined in the same file is described once under
+`$defs` and referenced from every property that uses it, including arrays and
+classes nested in other classes:
+
+```powershell
+class Segment
+{
+    [DscProperty(Key)]
+    [System.String] $Name
+
+    [DscProperty()]
+    [System.String[]] $AllowedOrigins
+}
+
+[DscResource()]
+class MyResource
+{
+    [DscProperty(Key)]
+    [System.String] $Name
+
+    [DscProperty()]
+    [Segment] $Primary
+
+    [DscProperty()]
+    [Segment[]] $Segments
+
+    # ...
+}
+```
+
+The generated schema fragment:
+
+```json
+{
+  "properties": {
+    "Primary": { "$ref": "#/$defs/Segment", "title": "Primary" },
+    "Segments": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Segment" },
+      "title": "Segments"
+    }
+  },
+  "$defs": {
+    "Segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Name": { "type": "string", "title": "Name" },
+        "AllowedOrigins": { "type": "array", "items": { "type": "string" }, "title": "AllowedOrigins" }
+      }
+    }
+  }
+}
+```
+
+Definitions list the `[DscProperty()]` members of the class. A class without
+`[DscProperty()]` members is described by its public instance properties.
+Definitions carry no `required` list.
+
+<a name="description-attribute" />
+
+## Describe properties with the Description attribute
+
+When a class has no comment-based help, or its help has no `.PARAMETER`
+entry for a property, a `[System.ComponentModel.Description()]` attribute on
+the property supplies the description:
+
+```powershell
+[DscResource()]
+class MyResource
+{
+    [DscProperty(Key)]
+    [System.ComponentModel.Description('The unique name of the resource.')]
+    [System.String] $Name
+
+    # ...
+}
+```
+
+The generated schema fragment:
+
+```json
+{
+  "Name": {
+    "type": "string",
+    "title": "Name",
+    "description": "The unique name of the resource."
+  }
+}
+```
+
+A `.PARAMETER` entry in the comment-based help wins over the attribute when
+both exist.
 
 <a name="override-description" />
 
@@ -163,6 +335,12 @@ The generated schema fragment for those two properties:
 A PowerShell `enum` type defined in the same file is handled identically —
 you do not need `[ValidateSet()]` when an `enum` type is already used.
 
+On an array property the `enum` is emitted under `items`. On a numeric or
+boolean property the values are converted to the mapped type, so
+`[ValidateSet('0', '1')] [System.Int32] $Level` becomes
+`{ "type": "integer", "enum": [0, 1] }` and a configuration can carry the
+value as a number.
+
 <a name="validatepattern" />
 
 ## Validate property format with ValidatePattern
@@ -220,6 +398,33 @@ To emit the pattern anyway, pass `-AllowNonEcmaPattern`:
 ```powershell
 New-DscAdaptedResourceManifest -Path ./MyModule/MyModule.psd1 -AllowNonEcmaPattern
 ```
+
+<a name="export" />
+
+## Advertise export with a static Export method
+
+`dsc resource export` invokes `Export()` on the class type, not on an
+instance. The `export` capability is therefore only emitted for a static
+method:
+
+```powershell
+[DscResource()]
+class MyResource
+{
+    [DscProperty(Key)]
+    [System.String] $Name
+
+    static [MyResource[]] Export()
+    {
+        return @()
+    }
+
+    # ...
+}
+```
+
+An instance `Export()` method leaves the capability out, so `dsc` does not
+advertise an operation the adapter cannot run.
 
 <a name="publish" />
 

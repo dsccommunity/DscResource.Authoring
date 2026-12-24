@@ -16,6 +16,9 @@
 
         Parses the block comment token text and returns a hashtable with
         Synopsis, Description and Parameters keys.
+
+    .OUTPUTS
+        Returns a hashtable object with Synopsis, Description and Parameters keys.
 #>
 function ConvertFrom-CommentBasedHelp
 {

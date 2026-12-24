@@ -9,22 +9,41 @@
         first so that derived class properties override them when the list is
         consumed.
 
+        For every property the element type is resolved by stripping an array
+        suffix and unwrapping Nullable[T]. When that element type is an enum
+        defined in the same file, or a .NET enum that can be reflected, the enum
+        member names are returned as EnumValues. When it is a class defined in
+        the same file, its name is returned as ComplexTypeName so the schema can
+        reference a shared definition for it.
+
     .PARAMETER AllTypeDefinitions
         All type definition AST nodes discovered in the script. Used to resolve
-        base class types and enum types defined in the same file.
+        base class types, enum types and complex class types defined in the same
+        file.
 
     .PARAMETER TypeAst
         The type definition AST to collect properties from.
 
     .PARAMETER Properties
         The list to which property hashtables are added. Each hashtable contains
-        the property Name, TypeName, IsKey, IsMandatory, IsNotConfigurable and EnumValues.
+        the property Name, TypeName, IsArray, IsKey, IsMandatory,
+        IsNotConfigurable, EnumValues, PatternValue, ComplexTypeName and
+        Description.
+
+    .PARAMETER AllProperties
+        Collect every public instance property instead of only those decorated
+        with [DscProperty()]. Used for complex classes that describe nested
+        values and therefore carry no DSC attributes.
 
     .EXAMPLE
         $properties = [System.Collections.Generic.List[hashtable]]::new()
         Add-AstProperty -AllTypeDefinitions $allTypes -TypeAst $typeAst -Properties $properties
 
         Collects all [DscProperty()] decorated properties from $typeAst into $properties.
+
+    .OUTPUTS
+        Returns no object. The property hashtables are added to the list object
+        passed in the Properties parameter.
 #>
 function Add-AstProperty
 {
@@ -42,7 +61,18 @@ function Add-AstProperty
         [Parameter(Mandatory = $true)]
         [AllowEmptyCollection()]
         [System.Collections.Generic.List[hashtable]]
-        $Properties
+        $Properties,
+
+        [Parameter()]
+        [System.Management.Automation.SwitchParameter]
+        $AllProperties
+    )
+
+    $descriptionAttributeNames = @(
+        'Description',
+        'DescriptionAttribute',
+        'System.ComponentModel.Description',
+        'System.ComponentModel.DescriptionAttribute'
     )
 
     foreach ($typeConstraint in $TypeAst.BaseTypes)
@@ -50,14 +80,14 @@ function Add-AstProperty
         $baseType = $AllTypeDefinitions | Where-Object { $_.Name -eq $typeConstraint.TypeName.Name }
         if ($baseType)
         {
-            Add-AstProperty -AllTypeDefinitions $AllTypeDefinitions -TypeAst $baseType -Properties $Properties
+            Add-AstProperty -AllTypeDefinitions $AllTypeDefinitions -TypeAst $baseType -Properties $Properties -AllProperties:$AllProperties
         }
     }
 
     foreach ($member in $TypeAst.Members)
     {
         $propertyAst = $member -as [System.Management.Automation.Language.PropertyMemberAst]
-        if (($null -eq $propertyAst) -or ($propertyAst.IsStatic))
+        if (($null -eq $propertyAst) -or ($propertyAst.IsStatic) -or ($propertyAst.IsHidden))
         {
             continue
         }
@@ -68,6 +98,7 @@ function Add-AstProperty
         $isNotConfigurable = $false
         $validateSetValues = $null
         $validatePatternValue = $null
+        $description = $null
         foreach ($attr in $propertyAst.Attributes)
         {
             if ($attr.TypeName.Name -eq 'DscProperty')
@@ -93,44 +124,113 @@ function Add-AstProperty
             {
                 $validatePatternValue = $attr.PositionalArguments[0].Value
             }
+
+            if ($attr.TypeName.Name -in $descriptionAttributeNames -and $attr.PositionalArguments.Count -gt 0)
+            {
+                $argument = $attr.PositionalArguments[0]
+                if ($argument -is [System.Management.Automation.Language.StringConstantExpressionAst] -or
+                    $argument -is [System.Management.Automation.Language.ExpandableStringExpressionAst])
+                {
+                    $description = $argument.Value
+                }
+            }
         }
 
-        if (-not $isDscProperty)
+        if (-not $isDscProperty -and -not $AllProperties)
         {
             continue
         }
 
-        $typeName = if ($propertyAst.PropertyType)
+        $typeName = 'string'
+        $elementTypeAst = $null
+        if ($propertyAst.PropertyType)
         {
-            $propertyAst.PropertyType.TypeName.Name
-        }
-        else
-        {
-            'string'
+            $typeName = $propertyAst.PropertyType.TypeName.Name
+            $elementTypeAst = $propertyAst.PropertyType.TypeName
         }
 
-        # check if the type is an enum defined in the same file
-        $enumValues = $null
-        $enumAst = $AllTypeDefinitions | Where-Object {
-            $_.Name -eq $typeName -and $_.IsEnum
+        # Resolve the element type: strip an array suffix, then unwrap Nullable[T].
+        $isArray = $false
+        $elementTypeName = $typeName
+        if ($elementTypeName -match '^(.+)\[\]$')
+        {
+            $isArray = $true
+            $elementTypeName = $Matches[1]
         }
+        elseif ($elementTypeName -match '^(?:System\.Collections\.Generic\.)?(?:I?List|IEnumerable|ICollection|HashSet)\[(.+)\]$')
+        {
+            $isArray = $true
+            $elementTypeName = $Matches[1]
+        }
+
+        if ($elementTypeName -match '^(?:System\.)?Nullable\[(.+)\]$')
+        {
+            $elementTypeName = $Matches[1]
+        }
+
+        if ($elementTypeAst -is [System.Management.Automation.Language.ArrayTypeName])
+        {
+            $elementTypeAst = $elementTypeAst.ElementType
+        }
+
+        if ($elementTypeAst -is [System.Management.Automation.Language.GenericTypeName] -and
+            $elementTypeAst.GenericArguments.Count -eq 1)
+        {
+            $elementTypeAst = $elementTypeAst.GenericArguments[0]
+        }
+
+        # check if the type is an enum or a class defined in the same file
+        $enumValues = $null
+        $complexTypeName = $null
+        $enumAst = $AllTypeDefinitions | Where-Object {
+            $_.Name -eq $elementTypeName -and $_.IsEnum
+        }
+        $classAst = $AllTypeDefinitions | Where-Object {
+            $_.Name -eq $elementTypeName -and $_.IsClass
+        }
+
         if ($enumAst)
         {
             $enumValues = @($enumAst.Members | ForEach-Object { $_.Name })
+        }
+        elseif ($classAst)
+        {
+            $complexTypeName = @($classAst)[0].Name
         }
         elseif ($validateSetValues)
         {
             $enumValues = $validateSetValues
         }
+        elseif ($null -ne $elementTypeAst)
+        {
+            # A .NET enum that is not defined in the file can still be reflected.
+            $reflectionType = $null
+            try
+            {
+                $reflectionType = $elementTypeAst.GetReflectionType()
+            }
+            catch
+            {
+                $reflectionType = $null
+            }
+
+            if ($null -ne $reflectionType -and $reflectionType.IsEnum)
+            {
+                $enumValues = @([System.Enum]::GetNames($reflectionType))
+            }
+        }
 
         $Properties.Add(@{
                 Name              = $propertyAst.Name
                 TypeName          = $typeName
+                IsArray           = $isArray
                 IsKey             = $isKey
                 IsMandatory       = $isMandatory -or $isKey
                 IsNotConfigurable = $isNotConfigurable
                 EnumValues        = $enumValues
                 PatternValue      = $validatePatternValue
+                ComplexTypeName   = $complexTypeName
+                Description       = $description
             })
     }
 }

@@ -103,4 +103,25 @@ Describe 'Resolve-ModuleInfo' {
             }
         }
     }
+
+    Context 'With a .psd1 that has a four-part ModuleVersion' {
+
+        It 'Returns Major.Minor.Build' {
+            InModuleScope 'DscResource.Authoring' {
+                $fixturesPath = Join-Path (Join-Path $PSScriptRoot '..') 'Fixtures'
+                $psd1 = Join-Path (Join-Path $fixturesPath 'TypedResource') 'TypedResource.psd1'
+                $result = Resolve-ModuleInfo -Path $psd1
+                $result.Version | Should -BeExactly '1.2.3'
+            }
+        }
+
+        It 'Keeps a three-part ModuleVersion unchanged' {
+            InModuleScope 'DscResource.Authoring' {
+                $fixturesPath = Join-Path (Join-Path $PSScriptRoot '..') 'Fixtures'
+                $psd1 = Join-Path (Join-Path $fixturesPath 'SimpleResource') 'SimpleResource.psd1'
+                $result = Resolve-ModuleInfo -Path $psd1
+                $result.Version | Should -BeExactly '1.0.0'
+            }
+        }
+    }
 }

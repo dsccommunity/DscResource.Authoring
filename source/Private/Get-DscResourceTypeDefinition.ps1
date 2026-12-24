@@ -15,6 +15,10 @@
 
         Returns a list of hashtables, each containing the TypeDefinitionAst and
         AllTypeDefinitions for a class decorated with [DscResource()].
+
+    .OUTPUTS
+        Returns a list object of hashtables with TypeDefinitionAst and
+        AllTypeDefinitions keys, one per class decorated with [DscResource()].
 #>
 function Get-DscResourceTypeDefinition
 {

@@ -8,6 +8,13 @@
         returns a DscAdaptedResourceManifest object that complies with the DSCv3 adapted
         resource manifest JSON schema.
 
+        Property types are mapped from their short or fully qualified names, Nullable[T] is
+        unwrapped, classes defined in the same file are emitted once under the $defs keyword
+        of the embedded schema and referenced from the properties that use them, and
+        PSCredential properties reference a shared credential definition. Property
+        descriptions come from the class comment-based help, then from a
+        [System.ComponentModel.Description()] attribute on the property.
+
         The returned objects can be serialized to JSON using the .ToJson() method and written
         to `.dsc.adaptedResource.json` files. These manifests enable DSCv3 to discover and
         use PowerShell DSC resources without running Invoke-DscCacheRefresh.
@@ -19,10 +26,23 @@
         the version defaults to '0.0.1'. Use the Version parameter to supply the correct version
         in that case.
 
+    .PARAMETER ModuleManifestPath
+        The path to the module manifest (.psd1) that the adapted resource manifests describe.
+        When specified, the module name, version, author, description and the manifest path
+        are taken from this file instead of from the file given in Path, while the classes are
+        still parsed from Path. Use it to generate manifests from the source files of a module
+        whose built manifest lives elsewhere. The file is read once per command invocation.
+
     .PARAMETER Version
         Overrides the version resolved from the module manifest. Must be a valid semantic version
         string (e.g. '1.2.3' or '1.2.3-preview'). When omitted, the version from the .psd1
         ModuleVersion field is used, or '0.0.1' for files without a co-located manifest.
+
+    .PARAMETER AllowNonEcmaPattern
+        When specified, `[ValidatePattern()]` regex values that contain .NET-specific constructs
+        incompatible with ECMA 262 (e.g. `\A`, `\Z`, atomic groups, inline flags) are still
+        written into the JSON Schema `pattern` keyword. By default such patterns are skipped
+        and a warning is written instead.
 
     .EXAMPLE
         New-DscAdaptedResourceManifest -Path ./MyModule/MyModule.psd1
@@ -42,16 +62,17 @@
         Discovers all module manifests under `./MyModules` and pipes them into the function
         to generate adapted resource manifests for every class-based DSC resource found.
 
+    .EXAMPLE
+        Get-ChildItem -Path ./source/Resources -Filter *.psm1 -Recurse |
+            New-DscAdaptedResourceManifest -ModuleManifestPath ./output/MyModule/MyModule.psd1
+
+        Parses every resource source file and names the manifests after the built module,
+        so that each manifest carries type 'MyModule/<Class>' and path 'MyModule.psd1'.
+
     .OUTPUTS
         Returns a DscAdaptedResourceManifest object for each class-based DSC resource found.
         The object has a .ToJson() method for serialization to the adapted resource manifest
         JSON format.
-
-    .PARAMETER AllowNonEcmaPattern
-        When specified, `[ValidatePattern()]` regex values that contain .NET-specific constructs
-        incompatible with ECMA 262 (e.g. `\A`, `\Z`, atomic groups, inline flags) are still
-        written into the JSON Schema `pattern` keyword. By default such patterns are skipped
-        and a warning is written instead.
 #>
 function New-DscAdaptedResourceManifest
 {
@@ -76,6 +97,21 @@ function New-DscAdaptedResourceManifest
         [string]
         $Path,
 
+        [Parameter()]
+        [ValidateScript({
+                if (-not (Test-Path -LiteralPath $_))
+                {
+                    throw "Module manifest '$_' does not exist."
+                }
+                if ([System.IO.Path]::GetExtension($_) -ne '.psd1')
+                {
+                    throw "Module manifest '$_' must be a .psd1 file."
+                }
+                return $true
+            })]
+        [string]
+        $ModuleManifestPath,
+
         # Semantic version string for PS7: SemanticVersion Class
         [Parameter()]
         [ValidateScript({
@@ -93,9 +129,27 @@ function New-DscAdaptedResourceManifest
         $AllowNonEcmaPattern
     )
 
+    begin
+    {
+        $moduleInfoOverride = $null
+
+        if ($PSBoundParameters.ContainsKey('ModuleManifestPath'))
+        {
+            $moduleInfoOverride = Resolve-ModuleInfo -Path $ModuleManifestPath
+        }
+    }
+
     process
     {
         $moduleInfo = Resolve-ModuleInfo -Path $Path
+
+        if ($null -ne $moduleInfoOverride)
+        {
+            foreach ($key in @('ModuleName', 'Version', 'Author', 'Description', 'Psd1Path'))
+            {
+                $moduleInfo[$key] = $moduleInfoOverride[$key]
+            }
+        }
 
         if (-not (Test-Path -LiteralPath $moduleInfo.ScriptPath))
         {
@@ -127,6 +181,15 @@ function New-DscAdaptedResourceManifest
 
             $classHelp = $null
             $resourceDescription = $moduleInfo.Description
+            $hasDescriptionAttribute = $false
+            foreach ($prop in $properties)
+            {
+                if (-not [string]::IsNullOrWhiteSpace($prop.Description))
+                {
+                    $hasDescriptionAttribute = $true
+                    break
+                }
+            }
 
             if ($classHelpMap.ContainsKey($resourceName))
             {
@@ -144,7 +207,7 @@ function New-DscAdaptedResourceManifest
                 $missingParams = @()
                 foreach ($prop in $properties)
                 {
-                    if (-not $classHelp.Parameters.ContainsKey($prop.Name))
+                    if (-not $classHelp.Parameters.ContainsKey($prop.Name) -and [string]::IsNullOrWhiteSpace($prop.Description))
                     {
                         $missingParams += $prop.Name
                     }
@@ -155,7 +218,7 @@ function New-DscAdaptedResourceManifest
                     Write-Warning "Class '$resourceName' comment-based help is missing .PARAMETER documentation for: $($missingParams -join ', ')"
                 }
             }
-            else
+            elseif (-not $hasDescriptionAttribute)
             {
                 Write-Warning "No comment-based help found above class '$resourceName'. Using default descriptions."
             }
@@ -163,6 +226,7 @@ function New-DscAdaptedResourceManifest
             $newEmbeddedJsonSchemaParameters = @{
                 ResourceName        = $resourceType
                 Properties          = $properties
+                AllTypeDefinitions  = $allTypeDefinitions
                 Description         = $resourceDescription
                 ClassHelp           = $classHelp
                 AllowNonEcmaPattern = $AllowNonEcmaPattern

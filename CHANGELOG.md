@@ -9,11 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added support for `[ValidatePattern()]` attributes on DSC properties, emitting the regex as a `pattern` keyword in the generated JSON schema.
 - Added `-AllowNonEcmaPattern` switch to `New-DscAdaptedResourceManifest` to force-emit patterns containing .NET-specific regex constructs that are not ECMA 262 compatible.
+- Added `-ModuleManifestPath` to `New-DscAdaptedResourceManifest` to take the module name, version, author, description and manifest path from a built module manifest while the resource classes are parsed from the file given in `-Path`, so manifests can be generated from resource source files.
+- Added support for fully qualified type names such as `System.Boolean` and `System.Int32`, for `Nullable[T]`, for generic collections and for additional CLR types (`Guid`, `TimeSpan`, `SecureString`, unsigned integers, ...) in the generated JSON schema. These previously fell back to `string`.
+- Added support for class types defined in the same file. They are emitted once under `$defs` in the embedded schema and referenced with `$ref`, including arrays of a class and classes nested in other classes. A class without `[DscProperty()]` members is described by its public instance properties.
+- Added a shared `PSCredential` definition under `$defs` for credential properties, with `username` and `password` as the PowerShell adapter expects.
+- Added property descriptions from `[System.ComponentModel.Description()]` attributes when the class comment-based help has no entry for the property. The missing-help warnings are only written when neither source describes a property.
+- Added `ConvertTo-DscPropertyOverrideFromConfig` as a public command so the `Create_DscAdaptedResourceManifests` and `Create_DscResourceManifestsList` build tasks can apply `PropertyOverrides` from `build.yaml`.
+
+### Changed
+
+- The default `$schema` of generated adapted resource manifests is now `https://aka.ms/dsc/schemas/v3/bundled/resource/adapted/manifest.json`. DSC 3.3 reports the previous URI as deprecated.
+- The `export` capability is only emitted for a `static Export()` method, because the PowerShell adapter invokes `Export` on the type rather than on an instance.
+- A four-part `ModuleVersion` is emitted as `Major.Minor.Build` because the adapted resource manifest requires a semantic version.
+- `New-DscPropertyOverride -JsonSchema` and `DscPropertyOverride.JsonSchema` accept any `IDictionary`, including ordered hashtables.
+- `ToJson()` on `DscAdaptedResourceManifest` and `DscResourceManifestList` serializes with a depth of 20 to allow nested definitions and overrides.
+- The build tasks write the manifest files as UTF-8 without a byte order mark on every PowerShell edition.
+- Added `.OUTPUTS` to the comment-based help of every private function.
 
 ### Fixed
 
 - Fixed build task import so module aliases are correctly exported when the module is loaded.
 - Fixed `[ValidateSet()]` attributes on `[string]` DSC properties now being correctly emitted as `enum` in the generated JSON schema.
+- Fixed `[ValidateSet()]` attributes on array properties now being emitted under `items` instead of as a top-level `enum`.
+- Fixed `[ValidateSet()]` attributes on numeric and boolean properties now keeping the mapped JSON type with the values converted (`"enum": [0, 1]` for an `[int]`) instead of turning the property into a string enum.
+- Fixed the Windows PowerShell test job by moving the Pester settings in `build.yaml` to the advanced configuration with `CodeCoverage.UseBreakpoints: true`. The profiler-based tracer that Pester 6 uses by default fails with `Index was out of range` as soon as a PowerShell class is instantiated under Windows PowerShell 5.1; breakpoint-based coverage works on every edition.
 - Fixed `UTF8BOM` issue on new script.
 - Fixed tasks not being updated in the manifest.
 - Added `Configuration` to `RequiredModules.psd1` for latest `ModuleBuilder` version.

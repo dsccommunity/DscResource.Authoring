@@ -5,6 +5,7 @@
 1. <a href="#import-dscadaptedresourcemanifest">Import-DscAdaptedResourceManifest</a>
 1. <a href="#import-dscresourcemanifest">Import-DscResourceManifest</a>
 1. <a href="#new-dscpropertyoverride">New-DscPropertyOverride</a>
+1. <a href="#convertto-dscpropertyoverridefromconfig">ConvertTo-DscPropertyOverrideFromConfig</a>
 1. <a href="#new-dscresourcemanifest">New-DscResourceManifest</a>
 1. <a href="#update-dscadaptedresourcemanifest">Update-DscAdaptedResourceManifest</a>
 
@@ -15,14 +16,15 @@
 This page lists the public commands in `DscResource.Authoring`. The SYNOPSIS
 text matches the command help used by the module.
 
-| Command                             | Synopsis                                                                                 |
-|-------------------------------------|------------------------------------------------------------------------------------------|
-| `New-DscAdaptedResourceManifest`    | Creates adapted resource manifest objects from class-based PowerShell DSC resources.     |
-| `Import-DscAdaptedResourceManifest` | Imports adapted resource manifest objects from `.dsc.adaptedResource.json` files.        |
-| `Import-DscResourceManifest`        | Imports a DSC resource manifest list from a `.dsc.manifests.json` file.                  |
-| `New-DscPropertyOverride`           | Creates a `DscPropertyOverride` object for use with `Update-DscAdaptedResourceManifest`. |
-| `New-DscResourceManifest`           | Creates a DSC resource manifests list for bundling multiple resources in a single file.  |
-| `Update-DscAdaptedResourceManifest` | Applies post-processing overrides to adapted resource manifest objects.                  |
+| Command                                   | Synopsis                                                                                 |
+|-------------------------------------------|------------------------------------------------------------------------------------------|
+| `New-DscAdaptedResourceManifest`          | Creates adapted resource manifest objects from class-based PowerShell DSC resources.     |
+| `Import-DscAdaptedResourceManifest`       | Imports adapted resource manifest objects from `.dsc.adaptedResource.json` files.        |
+| `Import-DscResourceManifest`              | Imports a DSC resource manifest list from a `.dsc.manifests.json` file.                  |
+| `New-DscPropertyOverride`                 | Creates a `DscPropertyOverride` object for use with `Update-DscAdaptedResourceManifest`. |
+| `ConvertTo-DscPropertyOverrideFromConfig` | Converts property override configuration entries into `DscPropertyOverride` objects.     |
+| `New-DscResourceManifest`                 | Creates a DSC resource manifests list for bundling multiple resources in a single file.  |
+| `Update-DscAdaptedResourceManifest`       | Applies post-processing overrides to adapted resource manifest objects.                  |
 
 ---
 
@@ -38,7 +40,7 @@ resources.
 ### SYNTAX
 
 ```powershell
-New-DscAdaptedResourceManifest [-Path] <String> [<CommonParameters>]
+New-DscAdaptedResourceManifest [-Path] <String> [-ModuleManifestPath <String>] [-Version <String>] [-AllowNonEcmaPattern] [<CommonParameters>]
 ```
 
 ### DESCRIPTION
@@ -48,6 +50,19 @@ Parses a `.ps1`, `.psm1`, or `.psd1` file to find classes marked with
 `DscAdaptedResourceManifest` object that can be serialized to JSON with
 `.ToJson()`.
 
+Property types may be written the short way (`[string]`, `[bool]`) or fully
+qualified (`[System.String]`, `[System.Boolean]`), wrapped in `Nullable[T]`,
+or declared as arrays. Classes defined in the same file are emitted once under
+`$defs` in the embedded schema and referenced with `$ref`; `PSCredential`
+properties reference a shared credential definition. Property descriptions
+come from the class comment-based help, then from a
+`[System.ComponentModel.Description()]` attribute on the property.
+
+`-ModuleManifestPath` takes the module name, version, author, description and
+manifest path from a built module manifest while the classes are parsed from
+`-Path`. `-Version` overrides the version. `-AllowNonEcmaPattern` emits
+`[ValidatePattern()]` values that use .NET-only regex constructs.
+
 ### EXAMPLE
 
 ```powershell
@@ -56,6 +71,17 @@ New-DscAdaptedResourceManifest -Path ./MyModule/MyModule.psd1
 
 Creates adapted resource manifest objects for all class-based DSC resources in
 the module.
+
+### EXAMPLE
+
+```powershell
+Get-ChildItem -Path ./source/Resources -Filter *.psm1 -Recurse |
+    New-DscAdaptedResourceManifest -ModuleManifestPath ./output/MyModule/MyModule.psd1
+```
+
+Parses every resource source file and names the manifests after the built
+module, so each manifest carries type `MyModule/<Class>` and path
+`MyModule.psd1`.
 
 ---
 
@@ -133,7 +159,7 @@ Creates a `DscPropertyOverride` object for use with
 ### SYNTAX
 
 ```powershell
-New-DscPropertyOverride [-Name] <String> [[-Description] <String>] [[-Title] <String>] [[-JsonSchema] <Hashtable>] [[-RemoveKeys] <String[]>] [[-Required] <Nullable[Boolean]>] [<CommonParameters>]
+New-DscPropertyOverride [-Name] <String> [[-Description] <String>] [[-Title] <String>] [[-JsonSchema] <IDictionary>] [[-RemoveKeys] <String[]>] [[-Required] <Nullable[Boolean]>] [<CommonParameters>]
 ```
 
 ### DESCRIPTION
@@ -149,6 +175,43 @@ New-DscPropertyOverride -Name 'Count' -JsonSchema @{ minimum = 0; maximum = 100 
 ```
 
 Creates an override that adds numeric constraints to the `Count` property.
+
+---
+
+<a name="convertto-dscpropertyoverridefromconfig" />
+
+## ConvertTo-DscPropertyOverrideFromConfig
+
+### SYNOPSIS
+
+Converts property override configuration entries into `DscPropertyOverride`
+objects.
+
+### SYNTAX
+
+```powershell
+ConvertTo-DscPropertyOverrideFromConfig [-OverrideConfig] <Object[]> [<CommonParameters>]
+```
+
+### DESCRIPTION
+
+Maps each hashtable entry of a `PropertyOverrides` configuration, such as the
+one read from `build.yaml` by the build tasks, into a `DscPropertyOverride`
+object. Each entry needs a `Name` key and may carry `Description`, `Title`,
+`JsonSchema`, `RemoveKeys` and `Required`. Entries without a `Name` are
+skipped with a warning.
+
+### EXAMPLE
+
+```powershell
+$overrides = ConvertTo-DscPropertyOverrideFromConfig -OverrideConfig @(
+    @{ Name = 'Count'; JsonSchema = @{ minimum = 0; maximum = 100 } }
+    @{ Name = 'Tags'; Required = $false }
+)
+$manifest | Update-DscAdaptedResourceManifest -PropertyOverride $overrides
+```
+
+Builds two overrides from inline configuration and applies them to a manifest.
 
 ---
 

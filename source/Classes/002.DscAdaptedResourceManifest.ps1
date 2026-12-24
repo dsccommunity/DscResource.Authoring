@@ -27,7 +27,7 @@ class DscAdaptedResourceManifest
                 embedded = $this.ManifestSchema.Embedded
             }
         }
-        return $manifest | ConvertTo-Json -Depth 10
+        return $manifest | ConvertTo-Json -Depth 20
     }
 
     [hashtable] ToHashtable()

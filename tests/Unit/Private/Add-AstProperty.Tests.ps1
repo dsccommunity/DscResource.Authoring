@@ -240,4 +240,93 @@ Describe 'Add-AstProperty' {
             }
         }
     }
+
+    Context 'Class with fully qualified types, complex types and Description attributes' {
+
+        BeforeAll {
+            InModuleScope 'DscResource.Authoring' {
+                $fixturesPath = Join-Path (Join-Path $PSScriptRoot '..') 'Fixtures'
+                $path = Join-Path (Join-Path $fixturesPath 'TypedResource') 'TypedResource.psm1'
+                [System.Management.Automation.Language.Token[]] $tokens = $null
+                [System.Management.Automation.Language.ParseError[]] $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+                $script:typedAllTypes = $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.TypeDefinitionAst] }, $false)
+                $typeAst = $script:typedAllTypes | Where-Object { $_.Name -eq 'TypedResource' }
+
+                $properties = [System.Collections.Generic.List[hashtable]]::new()
+                Add-AstProperty -AllTypeDefinitions $script:typedAllTypes -TypeAst $typeAst -Properties $properties
+                $script:typedProperties = $properties
+            }
+        }
+
+        It 'Keeps the declared type name' {
+            InModuleScope 'DscResource.Authoring' {
+                ($script:typedProperties | Where-Object { $_.Name -eq 'Enabled' }).TypeName | Should -BeExactly 'System.Boolean'
+                ($script:typedProperties | Where-Object { $_.Name -eq 'Optional' }).TypeName | Should -BeExactly 'System.Nullable[System.Boolean]'
+            }
+        }
+
+        It 'Captures the Description attribute' {
+            InModuleScope 'DscResource.Authoring' {
+                ($script:typedProperties | Where-Object { $_.Name -eq 'Name' }).Description | Should -BeExactly 'The unique name of the resource.'
+            }
+        }
+
+        It 'Marks array properties' {
+            InModuleScope 'DscResource.Authoring' {
+                ($script:typedProperties | Where-Object { $_.Name -eq 'Protocols' }).IsArray | Should -BeTrue
+                ($script:typedProperties | Where-Object { $_.Name -eq 'Name' }).IsArray | Should -BeFalse
+            }
+        }
+
+        It 'Resolves ValidateSet values on an array property' {
+            InModuleScope 'DscResource.Authoring' {
+                ($script:typedProperties | Where-Object { $_.Name -eq 'Protocols' }).EnumValues | Should -Be @('Http', 'Https')
+            }
+        }
+
+        It 'Resolves a .NET enum through reflection' {
+            InModuleScope 'DscResource.Authoring' {
+                ($script:typedProperties | Where-Object { $_.Name -eq 'Day' }).EnumValues | Should -Contain 'Monday'
+            }
+        }
+
+        It 'Resolves a class from the same file as ComplexTypeName' {
+            InModuleScope 'DscResource.Authoring' {
+                $primary = $script:typedProperties | Where-Object { $_.Name -eq 'Primary' }
+                $primary.ComplexTypeName | Should -BeExactly 'Segment'
+                $primary.IsArray | Should -BeFalse
+
+                $segments = $script:typedProperties | Where-Object { $_.Name -eq 'Segments' }
+                $segments.ComplexTypeName | Should -BeExactly 'Segment'
+                $segments.IsArray | Should -BeTrue
+            }
+        }
+
+        It 'Leaves ComplexTypeName empty for scalar and credential types' {
+            InModuleScope 'DscResource.Authoring' {
+                ($script:typedProperties | Where-Object { $_.Name -eq 'Name' }).ComplexTypeName | Should -BeNullOrEmpty
+                ($script:typedProperties | Where-Object { $_.Name -eq 'Credential' }).ComplexTypeName | Should -BeNullOrEmpty
+            }
+        }
+
+        It 'Collects nothing from a class without DscProperty members by default' {
+            InModuleScope 'DscResource.Authoring' {
+                $typeAst = $script:typedAllTypes | Where-Object { $_.Name -eq 'PlainSettings' }
+                $properties = [System.Collections.Generic.List[hashtable]]::new()
+                Add-AstProperty -AllTypeDefinitions $script:typedAllTypes -TypeAst $typeAst -Properties $properties
+                $properties.Count | Should -Be 0
+            }
+        }
+
+        It 'Collects the public instance properties of a plain class with -AllProperties' {
+            InModuleScope 'DscResource.Authoring' {
+                $typeAst = $script:typedAllTypes | Where-Object { $_.Name -eq 'PlainSettings' }
+                $properties = [System.Collections.Generic.List[hashtable]]::new()
+                Add-AstProperty -AllTypeDefinitions $script:typedAllTypes -TypeAst $typeAst -Properties $properties -AllProperties
+                $names = @($properties | ForEach-Object { $_.Name })
+                $names | Should -Be @('Region', 'Retries')
+            }
+        }
+    }
 }
