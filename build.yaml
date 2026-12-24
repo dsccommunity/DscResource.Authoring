@@ -50,6 +50,9 @@ BuildWorkflow:
   pack:
     - build
 
+    - Create_Wiki_Output_Folder
+    - Copy_Source_Wiki_Folder
+    - Package_Wiki_Content
     - package_module_nupkg
 
   # Defining test task to be run when invoking `./build.ps1 -Tasks test`
