@@ -69,6 +69,17 @@ The schema is written the way DSC and the PowerShell adapters consume it:
   describes the state the resource returns, by type only.
 - Enum and `[ValidateSet()]` values are accepted in any case, as PowerShell
   does.
+- The bounds of an integer type, `[ValidateRange()]`, `[ValidateLength()]` and
+  `[ValidateCount()]` are emitted as `minimum`, `maximum`, `minLength`,
+  `maxLength`, `minItems` and `maxItems`. The schema never rejects a value
+  that PowerShell accepts.
+- `SecureString` and `PSCredential` properties are marked as `writeOnly`.
+- A constant that a property is initialized with is emitted as `default`.
+- A property with `[AllowNull()]`, or a mandatory `Nullable[T]` property,
+  accepts `null`.
+- For a resource with a static `Export()` method the schema also accepts the
+  value of a property that was not set, because DSC validates exported
+  instances against it.
 - `WhatIf()` is emitted as the `setWhatIf` capability. `Delete()` is not
   emitted, because the PowerShell adapters cannot invoke it.
 

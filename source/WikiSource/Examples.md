@@ -12,6 +12,9 @@
 1. <a href="#readonly">Generate read-only properties</a>
 1. <a href="#validateset">Restrict property values with ValidateSet</a>
 1. <a href="#validatepattern">Validate property format with ValidatePattern</a>
+1. <a href="#validation-attributes">Validate numbers, lengths and counts</a>
+1. <a href="#default-values">Declare default values</a>
+1. <a href="#null">Accept null</a>
 1. <a href="#export">Advertise export with a static Export method</a>
 1. <a href="#publish">Publish manifests with a module</a>
 
@@ -115,11 +118,14 @@ The generated schema fragment:
 {
   "name": { "type": "string", "title": "Name" },
   "enabled": { "type": "boolean", "title": "Enabled" },
-  "limit": { "type": "integer", "title": "Limit" },
+  "limit": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647, "title": "Limit" },
   "tags": { "type": "array", "items": { "type": "string" }, "title": "Tags" },
-  "credential": { "$ref": "#/$defs/PSCredential", "title": "Credential" }
+  "credential": { "$ref": "#/$defs/PSCredential", "writeOnly": true, "title": "Credential" }
 }
 ```
+
+An integer type gets the bounds of its storage type, so a `[byte]` property
+accepts 0 through 255 and DSC rejects a larger number before the resource runs.
 
 Property names are the canonical names the PowerShell adapter returns, so
 `Name` becomes `name` and `IPAddress` becomes `ipAddress`. DSC validates the
@@ -133,6 +139,10 @@ the resource.
 A credential property references one shared definition with `username` and
 `password` string properties, which is the shape the PowerShell adapter turns
 into a `PSCredential`.
+
+`SecureString` and `PSCredential` properties are marked as `writeOnly`. DSC
+does not compare a write-only property when it tests the state, and hides its
+value in trace and error messages.
 
 <a name="complex-types" />
 
@@ -259,7 +269,8 @@ New-DscAdaptedResourceManifest -Path ./MyModule/MyModule.psd1 |
 
 ## Add JSON schema constraints
 
-Add JSON schema keywords that cannot be inferred from PowerShell type metadata:
+Add JSON schema keywords that cannot be inferred from the class, or replace
+the ones the module derived:
 
 ```powershell
 $override = New-DscPropertyOverride -Name 'Count' -JsonSchema @{
@@ -425,6 +436,130 @@ To emit the pattern anyway, pass `-AllowNonEcmaPattern`:
 New-DscAdaptedResourceManifest -Path ./MyModule/MyModule.psd1 -AllowNonEcmaPattern
 ```
 
+<a name="validation-attributes" />
+
+## Validate numbers, lengths and counts
+
+`[ValidateRange()]`, `[ValidateLength()]` and `[ValidateCount()]` are emitted
+as the matching JSON schema keywords:
+
+```powershell
+[DscResource()]
+class MyResource
+{
+    [DscProperty(Key)]
+    [ValidateLength(1, 64)]
+    [string] $Name
+
+    [DscProperty(Mandatory)]
+    [ValidateRange(1, 65535)]
+    [int] $Port
+
+    [DscProperty()]
+    [ValidateCount(1, 5)]
+    [ValidateLength(1, 20)]
+    [string[]] $Tags
+
+    # ...
+}
+```
+
+The generated schema fragment:
+
+```json
+{
+  "name": { "type": "string", "minLength": 1, "maxLength": 64, "title": "Name" },
+  "port": { "type": "integer", "minimum": 1, "maximum": 65535, "title": "Port" },
+  "tags": {
+    "type": "array",
+    "items": { "type": "string", "minLength": 1, "maxLength": 20 },
+    "minItems": 1,
+    "maxItems": 5,
+    "title": "Tags"
+  }
+}
+```
+
+`[ValidateCount()]` applies to the array. The other attributes apply to each
+item, as they do in PowerShell.
+
+The schema never rejects a value that PowerShell accepts. A constraint that
+JSON Schema cannot express exactly is widened or left out, and PowerShell
+validates it when DSC invokes the resource:
+
+- A `[double]` with integer bounds is widened by a half, because PowerShell
+  rounds the value before it compares it. `[single]` and `[decimal]`
+  properties get no bounds.
+- A `[ValidateLength()]` minimum above one does not apply to a string with
+  characters outside the Basic Multilingual Plane, because PowerShell and JSON
+  Schema count those differently.
+- A property with a `[ValidateSet()]` or an enum type gets no other keywords.
+  The list of values already limits it.
+- An attribute whose arguments are not constants is skipped with a warning.
+
+<a name="default-values" />
+
+## Declare default values
+
+A constant that a property is initialized with is emitted as the `default`
+keyword:
+
+```powershell
+[DscProperty()]
+[string] $Ensure = 'Present'
+
+[DscProperty()]
+[int] $Retries = 3
+```
+
+```json
+{
+  "ensure": { "type": "string", "default": "Present", "title": "Ensure" },
+  "retries": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647, "default": 3, "title": "Retries" }
+}
+```
+
+DSC uses the default when it compares the desired state with a state that does
+not return the property. Editors show it as a suggestion. A member of an enum,
+such as `[Protocol]::Https`, is emitted as its name.
+
+No default is emitted when the initial value is not a constant, such as
+`(Get-Date)`, when it does not have the type of the schema, such as
+`[int] $Count = '5'`, or when the property is read-only or holds a secret.
+
+<a name="null" />
+
+## Accept null
+
+A property rejects `null` in a configuration unless the class declares that it
+takes it. Decorate the property with `[AllowNull()]`, or make a mandatory
+property `Nullable[T]`:
+
+```powershell
+[DscProperty()]
+[AllowNull()]
+[string] $Comment
+
+[DscProperty(Mandatory)]
+[Nullable[int]] $Limit
+```
+
+```json
+{
+  "comment": { "type": ["string", "null"], "title": "Comment" },
+  "limit": { "type": ["integer", "null"], "minimum": -2147483648, "maximum": 2147483647, "title": "Limit" }
+}
+```
+
+PowerShell converts `null` to the default value of the type before it
+validates it, which is zero for a number and the empty string for a string.
+`null` is therefore only accepted when that value passes the validation
+attributes of the property. `[AllowNull()] [ValidateRange(1, 10)] [int]`
+rejects `null`, and `[AllowNull()] [ValidateSet('', 'Daily')] [string]` accepts
+it. An enum type never accepts `null`, because PowerShell cannot convert it.
+
+The items of an array accept `null` when the element type is `Nullable[T]`.
+
 <a name="export" />
 
 ## Advertise export with a static Export method
@@ -451,6 +586,22 @@ class MyResource
 
 An instance `Export()` method leaves the capability out, so `dsc` does not
 advertise an operation the adapter cannot run.
+
+DSC validates every exported instance against the schema for the desired
+state, and the adapter returns a property that was not set as it is. The
+schema of a resource that can export therefore also accepts those values:
+
+- The range of an optional number is widened to include zero, so
+  `[ValidateRange(1, 65535)] [int] $Port` becomes `minimum` 0. A numeric
+  `[ValidateSet()]` also lists zero.
+- A property with `[AllowNull()]` accepts `null` whatever its validation
+  attributes say.
+- The properties of a nested class accept `null`, and a nested enum also
+  accepts the number of a member, because the adapter returns a nested object
+  the way PowerShell serializes it.
+
+PowerShell still validates the desired state when DSC invokes the resource.
+Use a property override when a stricter schema is preferred.
 
 <a name="publish" />
 
