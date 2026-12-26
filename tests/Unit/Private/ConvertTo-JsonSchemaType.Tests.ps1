@@ -330,4 +330,41 @@ Describe 'ConvertTo-JsonSchemaType' {
             }
         }
     }
+
+    Context 'Secrets' {
+
+        It 'Marks <TypeName> as writeOnly' -ForEach @(
+            @{ TypeName = 'securestring' }
+            @{ TypeName = 'System.Security.SecureString' }
+            @{ TypeName = 'PSCredential' }
+            @{ TypeName = 'System.Management.Automation.PSCredential' }
+        ) {
+            InModuleScope 'DscResource.Authoring' -Parameters @{ TypeName = $TypeName } {
+                (ConvertTo-JsonSchemaType -TypeName $TypeName)['writeOnly'] | Should -BeTrue
+                (ConvertTo-JsonSchemaType -TypeName $TypeName -ForOutput)['writeOnly'] | Should -BeTrue
+            }
+        }
+
+        It 'Marks <TypeName> as writeOnly on the array and on its items' -ForEach @(
+            @{ TypeName = 'securestring[]' }
+            @{ TypeName = 'System.Collections.Generic.List[PSCredential]' }
+        ) {
+            InModuleScope 'DscResource.Authoring' -Parameters @{ TypeName = $TypeName } {
+                $result = ConvertTo-JsonSchemaType -TypeName $TypeName
+
+                $result['writeOnly'] | Should -BeTrue
+                $result['items']['writeOnly'] | Should -BeTrue
+            }
+        }
+
+        It 'Does not mark <TypeName> as writeOnly' -ForEach @(
+            @{ TypeName = 'string' }
+            @{ TypeName = 'string[]' }
+            @{ TypeName = 'hashtable' }
+        ) {
+            InModuleScope 'DscResource.Authoring' -Parameters @{ TypeName = $TypeName } {
+                (ConvertTo-JsonSchemaType -TypeName $TypeName).Contains('writeOnly') | Should -BeFalse
+            }
+        }
+    }
 }

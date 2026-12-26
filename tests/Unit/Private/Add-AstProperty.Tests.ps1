@@ -403,4 +403,104 @@ Describe 'Add-AstProperty' {
             }
         }
     }
+
+    Context 'Validation attributes, null and default values' {
+
+        BeforeAll {
+            InModuleScope 'DscResource.Authoring' {
+                $fixturesPath = Join-Path (Join-Path $PSScriptRoot '..') 'Fixtures'
+                $path = Join-Path (Join-Path $fixturesPath 'ValidationResource') 'ValidationResource.psm1'
+                [System.Management.Automation.Language.Token[]] $tokens = $null
+                [System.Management.Automation.Language.ParseError[]] $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+                $allTypes = $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.TypeDefinitionAst] }, $false)
+                $typeAst = $allTypes | Where-Object { $_.Name -eq 'ValidationResource' }
+
+                $properties = [System.Collections.Generic.List[hashtable]]::new()
+                Add-AstProperty -AllTypeDefinitions $allTypes -TypeAst $typeAst -Properties $properties
+
+                $script:validationProperties = @{}
+                foreach ($property in $properties)
+                {
+                    $script:validationProperties[$property.Name] = $property
+                }
+            }
+        }
+
+        It 'Reads a ValidateRange' {
+            InModuleScope 'DscResource.Authoring' {
+                $validation = $script:validationProperties['Ratio'].Validation
+
+                $validation | Should -HaveCount 1
+                $validation[0].Kind | Should -BeExactly 'Range'
+                $validation[0].Arguments | Should -Be @('0.5', '1.5')
+            }
+        }
+
+        It 'Reads every validation attribute of a property' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:validationProperties['Tags'].Validation.Kind | Should -Be @('Count', 'Length')
+            }
+        }
+
+        It 'Reads an attribute that is written fully qualified with the Attribute suffix' {
+            InModuleScope 'DscResource.Authoring' {
+                $validation = $script:validationProperties['Port'].Validation
+
+                $validation | Should -HaveCount 1
+                $validation[0].Arguments | Should -Be @('1', '65535')
+            }
+        }
+
+        It 'Returns no validation for a property without validation attributes' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:validationProperties['Level'].Validation | Should -HaveCount 0
+            }
+        }
+
+        It 'Does not set a flag that is given as $false' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:validationProperties['Port'].IsKey | Should -BeFalse
+                $script:validationProperties['Port'].IsMandatory | Should -BeTrue
+            }
+        }
+
+        It 'Reads AllowNull' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:validationProperties['Comment'].AllowNull | Should -BeTrue
+                $script:validationProperties['Ensure'].AllowNull | Should -BeFalse
+            }
+        }
+
+        It 'Marks values that come from a ValidateSet' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:validationProperties['Schedule'].HasValidateSet | Should -BeTrue
+                $script:validationProperties['Protocol'].HasValidateSet | Should -BeFalse
+            }
+        }
+
+        It 'Reads the default value of <Name>' -ForEach @(
+            @{ Name = 'Ensure'; Expected = 'Present' }
+            @{ Name = 'Retries'; Expected = 3 }
+            @{ Name = 'Enabled'; Expected = $true }
+            @{ Name = 'Factor'; Expected = 1.5 }
+            @{ Name = 'Protocol'; Expected = 'Https' }
+            @{ Name = 'Scopes'; Expected = @('user', 'machine') }
+        ) {
+            InModuleScope 'DscResource.Authoring' -Parameters @{ Name = $Name; Expected = $Expected } {
+                $script:validationProperties[$Name].ContainsKey('DefaultValue') | Should -BeTrue
+                $script:validationProperties[$Name]['DefaultValue'] | Should -Be $Expected
+            }
+        }
+
+        It 'Returns no default value for <Name>' -ForEach @(
+            @{ Name = 'Name' }
+            @{ Name = 'Stamp' }
+            @{ Name = 'Token' }
+        ) {
+            InModuleScope 'DscResource.Authoring' -Parameters @{ Name = $Name } {
+                $script:validationProperties[$Name].ContainsKey('DefaultValue') | Should -BeFalse
+            }
+        }
+    }
 }

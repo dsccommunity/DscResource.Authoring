@@ -15,6 +15,15 @@
         descriptions come from the class comment-based help, then from a
         [System.ComponentModel.Description()] attribute on the property.
 
+        The bounds of an integer type and the [ValidateRange()], [ValidateLength()] and
+        [ValidateCount()] attributes are emitted as the matching JSON schema keywords,
+        SecureString and PSCredential properties are marked as writeOnly, and a constant a
+        property is initialized with is emitted as its default. A property accepts null when
+        it carries [AllowNull()] or is a mandatory Nullable[T]. The schema never rejects a
+        value that PowerShell accepts. For a resource with a static Export() method it also
+        accepts the value of a property that was not set, because DSC validates exported
+        instances against it.
+
         The returned objects can be serialized to JSON using the .ToJson() method and written
         to `.dsc.adaptedResource.json` files. These manifests enable DSCv3 to discover and
         use PowerShell DSC resources without running Invoke-DscCacheRefresh.
@@ -230,6 +239,8 @@ function New-DscAdaptedResourceManifest
                 Description         = $resourceDescription
                 ClassHelp           = $classHelp
                 AllowNonEcmaPattern = $AllowNonEcmaPattern
+                # DSC validates an exported instance against the schema for the desired state.
+                AcceptUnsetValue    = $capabilities -contains 'export'
             }
 
             $embeddedSchema = New-EmbeddedJsonSchema @newEmbeddedJsonSchemaParameters

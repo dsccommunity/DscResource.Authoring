@@ -41,6 +41,12 @@
         may not be understood by ECMA 262 validators. By default such patterns
         are silently skipped and a warning is written.
 
+    .PARAMETER AcceptUnsetValue
+        The resource can export instances. DSC validates an exported instance
+        against the schema for the desired state, so the schema then also
+        accepts the value of a property that was not set: zero for an optional
+        number and null for a property that declares it.
+
     .EXAMPLE
         $schema = New-EmbeddedJsonSchema -ResourceName 'MyModule/MyResource' -Properties $properties
 
@@ -85,7 +91,11 @@ function New-EmbeddedJsonSchema
 
         [Parameter()]
         [System.Management.Automation.SwitchParameter]
-        $AllowNonEcmaPattern
+        $AllowNonEcmaPattern,
+
+        [Parameter()]
+        [System.Management.Automation.SwitchParameter]
+        $AcceptUnsetValue
     )
 
     $schemaProperties = [ordered]@{}
@@ -102,7 +112,7 @@ function New-EmbeddedJsonSchema
         $propertyName = ConvertTo-CanonicalPropertyName -Name $prop.Name
 
         $schemaProperties[$propertyName] = ConvertTo-JsonSchemaProperty -Property $prop -AllTypeDefinitions $AllTypeDefinitions `
-            -Definitions $definitions -ClassHelp $ClassHelp -AllowNonEcmaPattern:$AllowNonEcmaPattern
+            -Definitions $definitions -ClassHelp $ClassHelp -AllowNonEcmaPattern:$AllowNonEcmaPattern -AcceptUnsetValue:$AcceptUnsetValue
         $outputProperties[$propertyName] = ConvertTo-JsonSchemaOutputProperty -Property $prop
 
         if ($prop.IsMandatory -and $propertyName -cnotin $requiredList)

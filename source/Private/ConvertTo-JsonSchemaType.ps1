@@ -12,7 +12,9 @@
         their inner type, arrays and lists map to a JSON array of the element
         type, credentials map to a reference to the shared PSCredential
         definition, and types that serialize as an object but also accept a
-        string ('timespan', 'version') map to both. An unknown type maps to an
+        string ('timespan', 'version') map to both. Secure strings and
+        credentials are marked as writeOnly, so DSC does not compare them and
+        hides their value. An unknown type maps to an
         empty schema that accepts any value, because the JSON representation of
         the type is not known and PowerShell validates the value when DSC
         invokes the resource.
@@ -77,14 +79,28 @@ function ConvertTo-JsonSchemaType
     if ($name -match '^(.+)\[\]$')
     {
         $innerType = ConvertTo-JsonSchemaType -TypeName $Matches[1] -ForOutput:$ForOutput
-        return [ordered]@{ type = 'array'; items = $innerType }
+        $arrayType = [ordered]@{ type = 'array'; items = $innerType }
+        if ($innerType['writeOnly'])
+        {
+            # DSC looks for the keyword on the property itself.
+            $arrayType['writeOnly'] = $true
+        }
+
+        return $arrayType
     }
 
     # Generic collections like System.Collections.Generic.List[string].
     if ($name -match '^(?:System\.Collections\.Generic\.)?(?:I?List|IEnumerable|ICollection|HashSet)\[(.+)\]$')
     {
         $innerType = ConvertTo-JsonSchemaType -TypeName $Matches[1] -ForOutput:$ForOutput
-        return [ordered]@{ type = 'array'; items = $innerType }
+        $arrayType = [ordered]@{ type = 'array'; items = $innerType }
+        if ($innerType['writeOnly'])
+        {
+            # DSC looks for the keyword on the property itself.
+            $arrayType['writeOnly'] = $true
+        }
+
+        return $arrayType
     }
 
     # Generic dictionaries like System.Collections.Generic.Dictionary[string, string].
@@ -109,10 +125,10 @@ function ConvertTo-JsonSchemaType
         {
             if ($ForOutput)
             {
-                return [ordered]@{ type = 'object' }
+                return [ordered]@{ type = 'object'; writeOnly = $true }
             }
 
-            return [ordered]@{ type = 'string' }
+            return [ordered]@{ type = 'string'; writeOnly = $true }
         }
         'int' { return [ordered]@{ type = 'integer' } }
         'int16' { return [ordered]@{ type = 'integer' } }
@@ -146,10 +162,10 @@ function ConvertTo-JsonSchemaType
         {
             if ($ForOutput)
             {
-                return [ordered]@{ type = 'object' }
+                return [ordered]@{ type = 'object'; writeOnly = $true }
             }
 
-            return [ordered]@{ '$ref' = '#/$defs/PSCredential' }
+            return [ordered]@{ '$ref' = '#/$defs/PSCredential'; writeOnly = $true }
         }
         'object' { return [ordered]@{} }
         'psobject' { return [ordered]@{} }

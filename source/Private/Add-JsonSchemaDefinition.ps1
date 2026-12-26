@@ -27,6 +27,11 @@
         When specified, [ValidatePattern()] values containing .NET-specific
         regex constructs are still emitted as the pattern keyword.
 
+    .PARAMETER AcceptUnsetValue
+        The resource can export instances. The definition then accepts a
+        nested object the way the adapter returns it, see
+        ConvertTo-JsonSchemaProperty.
+
     .EXAMPLE
         $definitions = [ordered]@{}
         Add-JsonSchemaDefinition -Name 'Segment' -AllTypeDefinitions $allTypes -Definitions $definitions
@@ -56,7 +61,11 @@ function Add-JsonSchemaDefinition
 
         [Parameter()]
         [System.Management.Automation.SwitchParameter]
-        $AllowNonEcmaPattern
+        $AllowNonEcmaPattern,
+
+        [Parameter()]
+        [System.Management.Automation.SwitchParameter]
+        $AcceptUnsetValue
     )
 
     if ($Definitions.Contains($Name))
@@ -85,7 +94,7 @@ function Add-JsonSchemaDefinition
     foreach ($property in $properties)
     {
         $schemaProperties[$property.Name] = ConvertTo-JsonSchemaProperty -Property $property -AllTypeDefinitions $AllTypeDefinitions `
-            -Definitions $Definitions -AllowNonEcmaPattern:$AllowNonEcmaPattern
+            -Definitions $Definitions -AllowNonEcmaPattern:$AllowNonEcmaPattern -NestedValue -AcceptUnsetValue:$AcceptUnsetValue
     }
 
     $Definitions[$Name] = [ordered]@{

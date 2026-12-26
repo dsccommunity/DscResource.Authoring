@@ -98,4 +98,48 @@ Describe 'Add-JsonSchemaDefinition' {
             }
         }
     }
+
+    Context 'A resource that can export' {
+
+        BeforeAll {
+            InModuleScope 'DscResource.Authoring' {
+                $fixturesPath = Join-Path (Join-Path $PSScriptRoot '..') 'Fixtures'
+                $path = Join-Path (Join-Path $fixturesPath 'ValidationResource') 'ValidationResource.psm1'
+                [System.Management.Automation.Language.Token[]] $tokens = $null
+                [System.Management.Automation.Language.ParseError[]] $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+                $script:exportAllTypes = $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.TypeDefinitionAst] }, $false)
+            }
+        }
+
+        It 'Describes the class as declared without AcceptUnsetValue' {
+            InModuleScope 'DscResource.Authoring' {
+                $definitions = [ordered]@{}
+                Add-JsonSchemaDefinition -Name 'Endpoint' -AllTypeDefinitions $script:exportAllTypes -Definitions $definitions
+                $properties = $definitions['Endpoint']['properties']
+
+                $properties['HostName']['type'] | Should -BeExactly 'string'
+                $properties['Port']['minimum'] | Should -Be 1
+                $properties['Protocol']['type'] | Should -BeExactly 'string'
+                $properties['Fallback']['$ref'] | Should -BeExactly '#/$defs/Endpoint'
+            }
+        }
+
+        It 'Accepts the object the adapter returns with AcceptUnsetValue' {
+            InModuleScope 'DscResource.Authoring' {
+                $definitions = [ordered]@{}
+                Add-JsonSchemaDefinition -Name 'Endpoint' -AllTypeDefinitions $script:exportAllTypes -Definitions $definitions -AcceptUnsetValue
+                $properties = $definitions['Endpoint']['properties']
+
+                $properties['HostName']['type'] | Should -Be @('string', 'null')
+                $properties['Port']['type'] | Should -Be @('integer', 'null')
+                $properties['Port']['minimum'] | Should -Be 0
+                $properties['Protocol']['type'] | Should -Be @('string', 'integer', 'null')
+                $properties['Rights']['type'] | Should -Be @('string', 'integer', 'null')
+                $properties['Aliases']['type'] | Should -Be @('array', 'null')
+                $properties['Fallback']['anyOf'][0]['$ref'] | Should -BeExactly '#/$defs/Endpoint'
+                $properties['Fallback']['anyOf'][1]['type'] | Should -BeExactly 'null'
+            }
+        }
+    }
 }

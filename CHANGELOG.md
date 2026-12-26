@@ -5,6 +5,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added the JSON schema keywords for the bounds of an integer type and for the `[ValidateRange()]`, `[ValidateLength()]` and `[ValidateCount()]` attributes: `minimum`, `maximum`, `minLength`, `maxLength`, `minItems` and `maxItems`. The logic follows the schema of the PowerShell adapter in [PowerShell/DSC#1924](https://github.com/PowerShell/DSC/pull/1924) and never rejects a value that PowerShell accepts. For a resource with a static `Export()` method the schema also accepts the value of a property that was not set, because DSC validates exported instances against it. Fixes [issue #12](https://github.com/dsccommunity/DscResource.Authoring/issues/12).
+- Added `writeOnly` for `SecureString` and `PSCredential` properties, the `default` keyword for a constant a property is initialized with, and `null` as a valid value for a property with `[AllowNull()]` or a mandatory `Nullable[T]` property. Fixes [issue #12](https://github.com/dsccommunity/DscResource.Authoring/issues/12).
+
 ### Changed
 
 - The schema of a generated adapted resource manifest now has the shape DSC and the PowerShell adapters consume. It is written directly under `schema` instead of `schema.embedded`, uses the canonical property names the adapter returns (`Name` becomes `name`, `IPAddress` becomes `ipAddress`), declares the adapter-owned `_inDesiredState` property and adds the `x-dsc-getRequired` and `x-dsc-outputSchema` keywords. DSC ignored the wrapped schema, so it validated nothing. Existing manifests have to be generated again. A property override can name a property either way.

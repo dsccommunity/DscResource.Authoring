@@ -18,7 +18,16 @@
         the same file, its name is returned as ComplexTypeName so the schema can
         reference a shared definition for it. IgnoreCase tells whether
         PowerShell compares the EnumValues without regard to case, which it does
-        unless [ValidateSet()] sets IgnoreCase to false.
+        unless [ValidateSet()] sets IgnoreCase to false. HasValidateSet tells
+        that the EnumValues come from a [ValidateSet()].
+
+        Validation holds the [ValidateRange()], [ValidateLength()],
+        [ValidateCount()] and [ValidatePattern()] attributes as returned by
+        Get-AstPropertyValidation, AllowNull tells whether the property carries
+        [AllowNull()], and DefaultValue holds the constant the property is
+        initialized with. DefaultValue is only present when there is one.
+        Attribute names are matched the short way, with the Attribute suffix
+        and fully qualified.
 
     .PARAMETER AllTypeDefinitions
         All type definition AST nodes discovered in the script. Used to resolve
@@ -31,8 +40,9 @@
     .PARAMETER Properties
         The list to which property hashtables are added. Each hashtable contains
         the property Name, TypeName, IsArray, IsKey, IsMandatory,
-        IsNotConfigurable, EnumValues, IsEnum, IgnoreCase, PatternValue,
-        ComplexTypeName and Description.
+        IsNotConfigurable, EnumValues, IsEnum, IgnoreCase, HasValidateSet,
+        PatternValue, Validation, AllowNull, ComplexTypeName and Description,
+        and DefaultValue when the property has a constant initial value.
 
     .PARAMETER AllProperties
         Collect every public instance property instead of only those decorated
@@ -104,13 +114,43 @@ function Add-AstProperty
         $validateSetIgnoreCase = $true
         $validatePatternValue = $null
         $description = $null
+        $allowNull = $false
+        $validation = @()
         foreach ($attr in $propertyAst.Attributes)
         {
-            if ($attr.TypeName.Name -eq 'DscProperty')
+            # An attribute can be written the short way, with the Attribute suffix or fully qualified.
+            $attributeName = $attr.TypeName.Name -replace '^System\.Management\.Automation\.', '' -replace '(?<=.)Attribute$', ''
+
+            if ($attributeName -eq 'DscProperty')
             {
                 $isDscProperty = $true
                 foreach ($namedArg in $attr.NamedArguments)
                 {
+                    if ($namedArg.ArgumentName -notin @('Key', 'Mandatory', 'NotConfigurable'))
+                    {
+                        continue
+                    }
+
+                    # 'Key' and 'Key = $true' set the flag, 'Key = $false' does not.
+                    $flagValue = $true
+                    if (-not $namedArg.ExpressionOmitted)
+                    {
+                        try
+                        {
+                            $flagValue = [bool] $namedArg.Argument.SafeGetValue()
+                        }
+                        catch
+                        {
+                            Write-Warning -Message "Cannot resolve the DscProperty flag '$($namedArg.ArgumentName)' of '$($TypeAst.Name).$($propertyAst.Name)'. The flag is not set."
+                            $flagValue = $false
+                        }
+                    }
+
+                    if (-not $flagValue)
+                    {
+                        continue
+                    }
+
                     switch ($namedArg.ArgumentName)
                     {
                         'Key' { $isKey = $true }
@@ -120,7 +160,18 @@ function Add-AstProperty
                 }
             }
 
-            if ($attr.TypeName.Name -eq 'ValidateSet')
+            if ($attributeName -eq 'AllowNull')
+            {
+                $allowNull = $true
+            }
+
+            $attributeValidation = Get-AstPropertyValidation -Attribute $attr -PropertyPath "$($TypeAst.Name).$($propertyAst.Name)"
+            if ($attributeValidation)
+            {
+                $validation += $attributeValidation
+            }
+
+            if ($attributeName -eq 'ValidateSet')
             {
                 $validateSetValues = @($attr.PositionalArguments | ForEach-Object { $_.Value })
                 foreach ($namedArg in $attr.NamedArguments)
@@ -142,7 +193,7 @@ function Add-AstProperty
                 }
             }
 
-            if ($attr.TypeName.Name -eq 'ValidatePattern')
+            if ($attributeName -eq 'ValidatePattern' -and $attr.PositionalArguments.Count -gt 0)
             {
                 $validatePatternValue = $attr.PositionalArguments[0].Value
             }
@@ -205,6 +256,7 @@ function Add-AstProperty
         $enumValues = $null
         $isEnum = $false
         $ignoreCase = $true
+        $hasValidateSet = $false
         $complexTypeName = $null
         $enumAst = $AllTypeDefinitions | Where-Object {
             $_.Name -eq $elementTypeName -and $_.IsEnum
@@ -232,6 +284,7 @@ function Add-AstProperty
         {
             $enumValues = $validateSetValues
             $ignoreCase = $validateSetIgnoreCase
+            $hasValidateSet = $true
         }
         elseif ($null -ne $elementTypeAst)
         {
@@ -256,19 +309,31 @@ function Add-AstProperty
             }
         }
 
-        $Properties.Add(@{
-                Name              = $propertyAst.Name
-                TypeName          = $typeName
-                IsArray           = $isArray
-                IsKey             = $isKey
-                IsMandatory       = $isMandatory -or $isKey
-                IsNotConfigurable = $isNotConfigurable
-                EnumValues        = $enumValues
-                IsEnum            = $isEnum
-                IgnoreCase        = $ignoreCase
-                PatternValue      = $validatePatternValue
-                ComplexTypeName   = $complexTypeName
-                Description       = $description
-            })
+        $property = @{
+            Name              = $propertyAst.Name
+            TypeName          = $typeName
+            IsArray           = $isArray
+            IsKey             = $isKey
+            IsMandatory       = $isMandatory -or $isKey
+            IsNotConfigurable = $isNotConfigurable
+            EnumValues        = $enumValues
+            IsEnum            = $isEnum
+            IgnoreCase        = $ignoreCase
+            HasValidateSet    = $hasValidateSet
+            PatternValue      = $validatePatternValue
+            Validation        = $validation
+            AllowNull         = $allowNull
+            ComplexTypeName   = $complexTypeName
+            Description       = $description
+        }
+
+        # A missing key means the property has no constant default, which differs from a default of $null.
+        $defaultValue = Get-AstPropertyDefaultValue -PropertyAst $propertyAst -AllTypeDefinitions $AllTypeDefinitions
+        if ($null -ne $defaultValue)
+        {
+            $property['DefaultValue'] = $defaultValue
+        }
+
+        $Properties.Add($property)
     }
 }

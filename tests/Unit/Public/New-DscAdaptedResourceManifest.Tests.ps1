@@ -566,4 +566,152 @@ Describe 'New-DscAdaptedResourceManifest' {
             { New-DscAdaptedResourceManifest -Path $typedPsm1 -ModuleManifestPath $typedPsm1 } | Should -Throw '*must be a .psd1 file*'
         }
     }
+
+    Context 'Module with validation attributes, secrets, default values and null' {
+
+        BeforeAll {
+            $psm1 = Join-Path (Join-Path $fixturesPath 'ValidationResource') 'ValidationResource.psm1'
+            $manifests = @(New-DscAdaptedResourceManifest -Path $psm1 -WarningAction SilentlyContinue)
+            $exporting = $manifests | Where-Object { $_.Type -like '*/ValidationResource' }
+            $exact = $manifests | Where-Object { $_.Type -like '*/ExactResource' }
+            $properties = $exporting.ManifestSchema.Embedded['properties']
+            $definitions = $exporting.ManifestSchema.Embedded['$defs']
+            $exactProperties = $exact.ManifestSchema.Embedded['properties']
+            $exactDefinitions = $exact.ManifestSchema.Embedded['$defs']
+        }
+
+        It 'Returns a manifest for both resources' {
+            $manifests | Should -HaveCount 2
+            $exporting.Capabilities | Should -Contain 'export'
+            $exact.Capabilities | Should -Not -Contain 'export'
+        }
+
+        It 'Emits the bounds of an integer type' {
+            $properties['level']['minimum'] | Should -Be 0
+            $properties['level']['maximum'] | Should -Be 255
+            $properties['quota']['maximum'] | Should -Be ([uint64]::MaxValue)
+        }
+
+        It 'Emits a ValidateRange on a mandatory property as it is' {
+            $properties['port']['minimum'] | Should -Be 1
+            $properties['port']['maximum'] | Should -Be 65535
+        }
+
+        It 'Emits a ValidateLength' {
+            $properties['name']['minLength'] | Should -Be 1
+            $properties['name']['maxLength'] | Should -Be 64
+            $properties['code']['maxLength'] | Should -Be 10
+            $properties['code']['anyOf'][0]['minLength'] | Should -Be 3
+        }
+
+        It 'Emits a ValidateCount on the array and the other attributes on its items' {
+            $properties['tags']['minItems'] | Should -Be 1
+            $properties['tags']['maxItems'] | Should -Be 5
+            $properties['tags']['items']['maxLength'] | Should -Be 20
+            $properties['ports']['items']['minimum'] | Should -Be 1
+            $properties['ports']['items']['maximum'] | Should -Be 100
+        }
+
+        It 'Emits a char as a string of one character' {
+            $properties['drive']['minLength'] | Should -Be 1
+            $properties['drive']['maxLength'] | Should -Be 1
+        }
+
+        It 'Emits no bounds for a decimal' {
+            $properties['amount'].Contains('minimum') | Should -BeFalse
+        }
+
+        It 'Marks secrets as writeOnly in the schema and in the output schema' {
+            $outputProperties = $exporting.ManifestSchema.Embedded['x-dsc-outputSchema']['properties']
+
+            foreach ($name in 'secret', 'credential', 'credentials', 'token')
+            {
+                $properties[$name]['writeOnly'] | Should -BeTrue -Because $name
+                $outputProperties[$name]['writeOnly'] | Should -BeTrue -Because $name
+            }
+
+            $properties['name'].Contains('writeOnly') | Should -BeFalse
+        }
+
+        It 'Emits the default value of <Name>' -ForEach @(
+            @{ Name = 'ensure'; Expected = 'Present' }
+            @{ Name = 'retries'; Expected = 3 }
+            @{ Name = 'enabled'; Expected = $true }
+            @{ Name = 'factor'; Expected = 1.5 }
+            @{ Name = 'protocol'; Expected = 'Https' }
+            @{ Name = 'scopes'; Expected = @('user', 'machine') }
+        ) {
+            $properties[$Name]['default'] | Should -Be $Expected
+        }
+
+        It 'Emits no default value for <Name>' -ForEach @(
+            @{ Name = 'name' }
+            @{ Name = 'stamp' }
+            @{ Name = 'mismatch' }
+            @{ Name = 'token' }
+            @{ Name = 'status' }
+        ) {
+            $properties[$Name].Contains('default') | Should -BeFalse
+        }
+
+        It 'Accepts null for a property with AllowNull' {
+            $properties['comment']['type'] | Should -Be @('string', 'null')
+            $properties['owners']['type'] | Should -Be @('array', 'null')
+            $properties['schedule']['anyOf'][2]['type'] | Should -BeExactly 'null'
+            $properties['primary']['anyOf'][1]['type'] | Should -BeExactly 'null'
+        }
+
+        It 'Accepts null for a mandatory nullable property but not for an optional one' {
+            $properties['limit']['type'] | Should -Be @('integer', 'null')
+            $properties['burst']['type'] | Should -BeExactly 'integer'
+        }
+
+        It 'Accepts a null item in an array of a nullable type' {
+            $properties['thresholds']['items']['type'] | Should -Be @('integer', 'null')
+        }
+
+        It 'Does not accept null for an enum' {
+            $properties['protocol']['type'] | Should -BeExactly 'string'
+        }
+
+        It 'Does not accept null for a property that does not declare it' {
+            $properties['ensure']['type'] | Should -BeExactly 'string'
+        }
+
+        It 'Accepts the value of a property that was not set when the resource can export' {
+            $properties['ratio']['minimum'] | Should -Be 0
+            $properties['ratio']['maximum'] | Should -Be 1.5
+            $properties['retries']['minimum'] | Should -Be 0
+            $properties['retries']['type'] | Should -Be @('integer', 'null')
+            $properties['tier']['enum'] | Should -Be @(1, 2, 3, 0)
+            $definitions['Endpoint']['properties']['HostName']['type'] | Should -Be @('string', 'null')
+            $definitions['Endpoint']['properties']['Port']['minimum'] | Should -Be 0
+            $definitions['Endpoint']['properties']['Protocol']['type'] | Should -Be @('string', 'integer', 'null')
+        }
+
+        It 'Keeps the schema exact when the resource cannot export' {
+            $exactProperties['port']['minimum'] | Should -Be 1
+            $exactProperties['code']['type'] | Should -BeExactly 'string'
+            $exactProperties['tier']['enum'] | Should -Be @(1, 2, 3)
+            $exactDefinitions['Endpoint']['properties']['HostName']['type'] | Should -BeExactly 'string'
+            $exactDefinitions['Endpoint']['properties']['Port']['minimum'] | Should -Be 1
+            $exactDefinitions['Endpoint']['properties']['Protocol']['type'] | Should -BeExactly 'string'
+        }
+
+        It 'Serializes the largest bound as a whole number' {
+            $exporting.ToJson() | Should -Match '"maximum":\s*18446744073709551615[,\s}]'
+        }
+
+        It 'Imports the serialized manifest with the same keywords' {
+            $file = Join-Path $TestDrive 'ValidationResource.dsc.adaptedResource.json'
+            Set-Content -Path $file -Value $exporting.ToJson() -Encoding utf8
+            $imported = Import-DscAdaptedResourceManifest -Path $file
+            $importedProperties = $imported.ManifestSchema.Embedded['properties']
+
+            $importedProperties['port']['minimum'] | Should -Be 1
+            $importedProperties['secret']['writeOnly'] | Should -BeTrue
+            $importedProperties['ensure']['default'] | Should -BeExactly 'Present'
+            $imported.ToJson() | Should -Match '"maximum":\s*18446744073709551615[,\s}]'
+        }
+    }
 }

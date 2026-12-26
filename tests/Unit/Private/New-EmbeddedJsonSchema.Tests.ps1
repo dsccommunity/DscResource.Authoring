@@ -613,4 +613,44 @@ Describe 'New-EmbeddedJsonSchema' {
             }
         }
     }
+
+    Context 'A resource that can export' {
+
+        BeforeAll {
+            InModuleScope 'DscResource.Authoring' {
+                $script:exportProperties = [System.Collections.Generic.List[hashtable]]::new()
+                $script:exportProperties.Add(@{ Name = 'Name'; TypeName = 'string'; IsKey = $true; IsMandatory = $true })
+                $script:exportProperties.Add(@{
+                        Name       = 'Port'
+                        TypeName   = 'int'
+                        Validation = @(@{ Kind = 'Range'; Arguments = @('1', '65535'); ArgumentTypes = @('Int32', 'Int32') })
+                    })
+            }
+        }
+
+        It 'Keeps the range exact without AcceptUnsetValue' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = New-EmbeddedJsonSchema -ResourceName 'TestModule/TestResource' -Properties $script:exportProperties
+
+                $result['properties']['port']['minimum'] | Should -Be 1
+            }
+        }
+
+        It 'Accepts the value of a property that was not set with AcceptUnsetValue' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = New-EmbeddedJsonSchema -ResourceName 'TestModule/TestResource' -Properties $script:exportProperties -AcceptUnsetValue
+
+                $result['properties']['port']['minimum'] | Should -Be 0
+                $result['properties']['port']['maximum'] | Should -Be 65535
+            }
+        }
+
+        It 'Leaves the validation keywords out of the output schema' {
+            InModuleScope 'DscResource.Authoring' {
+                $result = New-EmbeddedJsonSchema -ResourceName 'TestModule/TestResource' -Properties $script:exportProperties
+
+                $result['x-dsc-outputSchema']['properties']['port'].Contains('minimum') | Should -BeFalse
+            }
+        }
+    }
 }
