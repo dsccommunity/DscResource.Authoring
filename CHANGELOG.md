@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
 ### Added
 
 - Added the JSON schema keywords for the bounds of an integer type and for the `[ValidateRange()]`, `[ValidateLength()]` and `[ValidateCount()]` attributes: `minimum`, `maximum`, `minLength`, `maxLength`, `minItems` and `maxItems`. The logic follows the schema of the PowerShell adapter in [PowerShell/DSC#1924](https://github.com/PowerShell/DSC/pull/1924) and never rejects a value that PowerShell accepts. For a resource with a static `Export()` method the schema also accepts the value of a property that was not set, because DSC validates exported instances against it. Fixes [issue #12](https://github.com/dsccommunity/DscResource.Authoring/issues/12).
