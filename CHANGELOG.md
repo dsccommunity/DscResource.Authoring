@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed the capability of a `WhatIf()` method, which is now `setWhatIf`. DSC does not know the `whatIf` value and refused to load the manifest, and every other entry of a manifest list with it.
 - Fixed the `delete` capability being emitted for a `Delete()` method. The PowerShell adapters have no delete operation, so DSC routed an instance with `_exist` set to `false` to an operation that fails. A warning is written instead.
+- Fixed the `Create_DscAdaptedResourceManifests` and `Create_DscResourceManifestsList` build tasks to end the generated JSON files with a newline, so they pass the HQRM file formatting tests in DscResource.Test. Fixes [issue #14](https://github.com/dsccommunity/DscResource.Authoring/issues/14).
 
 ## [0.2.0] - 2026-12-24
 
