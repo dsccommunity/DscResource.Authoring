@@ -162,6 +162,32 @@ Describe 'Update-DscAdaptedResourceManifest' {
             $result.ManifestSchema.Embedded['required'] | Should -Contain 'Enabled'
         }
 
+        It 'Adds the canonical name when the override names the property as it is declared' {
+            $psd1 = Join-Path (Join-Path $fixturesPath 'SimpleResource') 'SimpleResource.psd1'
+            $manifest = New-DscAdaptedResourceManifest -Path $psd1
+            $override = [DscPropertyOverride]@{
+                Name     = 'Enabled'
+                Required = $true
+            }
+            $result = $manifest | Update-DscAdaptedResourceManifest -PropertyOverride $override
+            $required = @($result.ManifestSchema.Embedded['required'])
+            $required -ccontains 'enabled' | Should -BeTrue
+            $required -ccontains 'Enabled' | Should -BeFalse
+        }
+
+        It 'Accepts the canonical name in an override' {
+            $psd1 = Join-Path (Join-Path $fixturesPath 'SimpleResource') 'SimpleResource.psd1'
+            $manifest = New-DscAdaptedResourceManifest -Path $psd1
+            $override = [DscPropertyOverride]@{
+                Name        = 'enabled'
+                Description = 'Set by the canonical name.'
+                Required    = $true
+            }
+            $result = $manifest | Update-DscAdaptedResourceManifest -PropertyOverride $override
+            $result.ManifestSchema.Embedded['properties']['enabled']['description'] | Should -BeExactly 'Set by the canonical name.'
+            @($result.ManifestSchema.Embedded['required']) -ccontains 'enabled' | Should -BeTrue
+        }
+
         It 'Removes a property from the required list' {
             $psd1 = Join-Path (Join-Path $fixturesPath 'SimpleResource') 'SimpleResource.psd1'
             $manifest = New-DscAdaptedResourceManifest -Path $psd1
@@ -317,7 +343,7 @@ Describe 'Update-DscAdaptedResourceManifest' {
         }
 
         It 'Serialized JSON contains the updated description' {
-            $parsed.schema.embedded.properties.Name.description |
+            $parsed.schema.properties.name.description |
                 Should -BeExactly 'Custom description for serialization test.'
         }
     }

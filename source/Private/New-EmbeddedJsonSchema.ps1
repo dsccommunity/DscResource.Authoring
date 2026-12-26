@@ -10,6 +10,12 @@
         class types and credentials are emitted once under the $defs keyword
         and referenced from the properties that use them.
 
+        The schema follows what the PowerShell adapters and DSC expect of an
+        adapted resource. Property names are the canonical (camelCase) names
+        the adapter returns, the adapter-owned '_inDesiredState' property is
+        declared, 'x-dsc-getRequired' lists the key properties and
+        'x-dsc-outputSchema' describes the state the resource returns.
+
     .PARAMETER ResourceName
         The fully-qualified resource type name (for example 'MyModule/MyResource')
         used as the schema title.
@@ -86,14 +92,43 @@ function New-EmbeddedJsonSchema
     $requiredList = [System.Collections.Generic.List[string]]::new()
     $definitions = [ordered]@{}
 
+    $outputProperties = [ordered]@{}
+    $keyList = [System.Collections.Generic.List[string]]::new()
+
     foreach ($prop in $Properties)
     {
-        $schemaProperties[$prop.Name] = ConvertTo-JsonSchemaProperty -Property $prop -AllTypeDefinitions $AllTypeDefinitions `
-            -Definitions $definitions -ClassHelp $ClassHelp -AllowNonEcmaPattern:$AllowNonEcmaPattern
+        # The adapter returns state with canonical (camelCase) names and DSC validates that
+        # state against this schema, so the schema uses the same names.
+        $propertyName = ConvertTo-CanonicalPropertyName -Name $prop.Name
 
-        if ($prop.IsMandatory)
+        $schemaProperties[$propertyName] = ConvertTo-JsonSchemaProperty -Property $prop -AllTypeDefinitions $AllTypeDefinitions `
+            -Definitions $definitions -ClassHelp $ClassHelp -AllowNonEcmaPattern:$AllowNonEcmaPattern
+        $outputProperties[$propertyName] = ConvertTo-JsonSchemaOutputProperty -Property $prop
+
+        if ($prop.IsMandatory -and $propertyName -cnotin $requiredList)
         {
-            $requiredList.Add($prop.Name)
+            $requiredList.Add($propertyName)
+        }
+
+        if ($prop.IsKey -and $propertyName -cnotin $keyList)
+        {
+            $keyList.Add($propertyName)
+        }
+    }
+
+    # The adapter adds this property to the result of a test operation. A schema that rejects
+    # additional properties has to declare it.
+    if (-not $schemaProperties.Contains('_inDesiredState'))
+    {
+        $schemaProperties['_inDesiredState'] = [ordered]@{
+            type        = 'boolean'
+            readOnly    = $true
+            title       = 'In desired state'
+            description = 'Indicates whether the instance is in the desired state. DSC returns this property for the test operation.'
+        }
+        $outputProperties['_inDesiredState'] = [ordered]@{
+            type     = 'boolean'
+            readOnly = $true
         }
     }
 
@@ -104,6 +139,19 @@ function New-EmbeddedJsonSchema
         required             = @($requiredList)
         additionalProperties = $false
         properties           = $schemaProperties
+    }
+
+    # A get operation only needs the key properties to find the instance.
+    $schema['x-dsc-getRequired'] = @($keyList)
+
+    # DSC validates the state a resource returns against this schema in place of the schema for
+    # the desired state. It describes types only, because a resource can return null for a
+    # property it did not set and validation attributes do not apply to actual state.
+    $schema['x-dsc-outputSchema'] = [ordered]@{
+        type                 = 'object'
+        required             = @($keyList)
+        additionalProperties = $false
+        properties           = $outputProperties
     }
 
     if ($definitions.Count -gt 0)

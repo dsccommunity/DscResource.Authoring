@@ -21,13 +21,14 @@
         properties in the embedded JSON schema. Each override targets a property by Name.
 
         DscPropertyOverride supports the following fields:
-        - Name:        (Required) The property name to modify.
+        - Name:        (Required) The property name to modify, as it is declared on the
+                       class ('IPAddress') or as it appears in the schema ('ipAddress').
         - Description: Override the property description.
         - Title:       Override the property title.
         - JsonSchema:  A hashtable of JSON schema keywords to merge into the property
                        (e.g., anyOf, oneOf, default, minimum, maximum, pattern, format).
         - RemoveKeys:  An array of JSON schema key names to remove before merging
-                       (e.g., 'type', 'enum' when replacing with anyOf).
+                       (e.g., 'type', 'anyOf' when replacing the generated values).
         - Required:    Set to $true to mark as required, $false to remove from required,
                        or leave $null to keep unchanged.
 
@@ -139,7 +140,10 @@ function Update-DscAdaptedResourceManifest
                     continue
                 }
 
-                $prop = $properties[$override.Name]
+                # The schema uses canonical (camelCase) names. An override can name the property
+                # as it is declared on the class, so resolve the name the schema uses.
+                $propertyName = @($properties.Keys | Where-Object { $_ -eq $override.Name })[0]
+                $prop = $properties[$propertyName]
 
                 # Remove specified keys first
                 if ($override.RemoveKeys)
@@ -177,13 +181,13 @@ function Update-DscAdaptedResourceManifest
                 # Handle required override
                 if ($null -ne $override.Required)
                 {
-                    if ([bool]$override.Required -and $override.Name -notin $requiredList)
+                    if ([bool]$override.Required -and $propertyName -notin $requiredList)
                     {
-                        $requiredList.Add($override.Name)
+                        $requiredList.Add($propertyName)
                     }
                     elseif (-not [bool]$override.Required)
                     {
-                        $requiredList.Remove($override.Name) | Out-Null
+                        $requiredList.Remove($propertyName) | Out-Null
                     }
                 }
             }

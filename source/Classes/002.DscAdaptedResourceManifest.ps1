@@ -11,6 +11,8 @@ class DscAdaptedResourceManifest
     [string] $Path
     [DscAdaptedResourceManifestSchema] $ManifestSchema
 
+    # DSC uses the 'schema' object of an adapted resource manifest as the JSON schema itself,
+    # so the schema is written directly under 'schema' and not under 'schema.embedded'.
     [string] ToJson()
     {
         $manifest = [ordered]@{
@@ -23,9 +25,7 @@ class DscAdaptedResourceManifest
             author         = $this.Author
             requireAdapter = $this.RequireAdapter
             path           = $this.Path
-            schema         = [ordered]@{
-                embedded = $this.ManifestSchema.Embedded
-            }
+            schema         = $this.ManifestSchema.Embedded
         }
         return $manifest | ConvertTo-Json -Depth 20
     }
@@ -42,9 +42,7 @@ class DscAdaptedResourceManifest
             author         = $this.Author
             requireAdapter = $this.RequireAdapter
             path           = $this.Path
-            schema         = [ordered]@{
-                embedded = $this.ManifestSchema.Embedded
-            }
+            schema         = $this.ManifestSchema.Embedded
         }
     }
 }

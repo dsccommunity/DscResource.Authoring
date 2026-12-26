@@ -133,12 +133,15 @@ Describe 'New-DscAdaptedResourceManifest' {
                 $resourceA = $results | Where-Object { $_.Type -eq 'MultiResource/ResourceA' }
             }
 
-            It 'Detects get, set, test, delete, and export capabilities' {
+            It 'Detects get, set, test, and export capabilities' {
                 $resourceA.Capabilities | Should -Contain 'get'
                 $resourceA.Capabilities | Should -Contain 'set'
                 $resourceA.Capabilities | Should -Contain 'test'
-                $resourceA.Capabilities | Should -Contain 'delete'
                 $resourceA.Capabilities | Should -Contain 'export'
+            }
+
+            It 'Does not advertise delete, which the PowerShell adapters cannot invoke' {
+                $resourceA.Capabilities | Should -Not -Contain 'delete'
             }
 
             It 'Includes inherited BaseProperty from base class' {
@@ -156,8 +159,8 @@ Describe 'New-DscAdaptedResourceManifest' {
             It 'Maps the Ensure enum to string type with enum values' {
                 $ensureProp = $resourceA.ManifestSchema.Embedded['properties']['Ensure']
                 $ensureProp['type'] | Should -BeExactly 'string'
-                $ensureProp['enum'] | Should -Contain 'Present'
-                $ensureProp['enum'] | Should -Contain 'Absent'
+                $ensureProp['anyOf'][0]['enum'] | Should -Be @('Present', 'Absent')
+                $ensureProp['anyOf'][1]['pattern'] | Should -BeExactly '^(?i:Present|Absent)$'
             }
 
             It 'Maps int property to integer type' {
@@ -175,17 +178,18 @@ Describe 'New-DscAdaptedResourceManifest' {
             }
         }
 
-        Context 'ResourceB - whatIf capability and hashtable property' {
+        Context 'ResourceB - setWhatIf capability and hashtable property' {
 
             BeforeAll {
                 $resourceB = $results | Where-Object { $_.Type -eq 'MultiResource/ResourceB' }
             }
 
-            It 'Detects get, set, test, and whatIf capabilities' {
+            It 'Detects get, set, test, and setWhatIf capabilities' {
                 $resourceB.Capabilities | Should -Contain 'get'
                 $resourceB.Capabilities | Should -Contain 'set'
                 $resourceB.Capabilities | Should -Contain 'test'
-                $resourceB.Capabilities | Should -Contain 'whatIf'
+                $resourceB.Capabilities | Should -Contain 'setWhatIf'
+                $resourceB.Capabilities | Should -Not -Contain 'whatIf'
             }
 
             It 'Does not include delete or export capabilities' {
@@ -271,9 +275,22 @@ Describe 'New-DscAdaptedResourceManifest' {
             $parsed.requireAdapter | Should -BeExactly 'Microsoft.Adapter/PowerShell'
         }
 
-        It 'Contains the schema.embedded object with properties' {
-            $parsed.schema.embedded | Should -Not -BeNullOrEmpty
-            $parsed.schema.embedded.properties | Should -Not -BeNullOrEmpty
+        It 'Contains the JSON schema directly under schema' {
+            $parsed.schema.PSObject.Properties.Name | Should -Not -Contain 'embedded'
+            $parsed.schema.type | Should -BeExactly 'object'
+            $parsed.schema.properties | Should -Not -BeNullOrEmpty
+        }
+
+        It 'Uses the canonical property names of the adapter' {
+            $names = @($parsed.schema.properties.PSObject.Properties.Name)
+            $names -ccontains 'name' | Should -BeTrue
+            $names -ccontains 'Name' | Should -BeFalse
+        }
+
+        It 'Declares _inDesiredState and the output schema keywords' {
+            $parsed.schema.properties._inDesiredState.type | Should -BeExactly 'boolean'
+            $parsed.schema.'x-dsc-getRequired' | Should -Be @('name')
+            $parsed.schema.'x-dsc-outputSchema'.properties.name.type | Should -BeExactly 'string'
         }
     }
 
@@ -418,7 +435,8 @@ Describe 'New-DscAdaptedResourceManifest' {
 
         It 'Maps a .NET enum to a string enum' {
             $properties['Day']['type'] | Should -BeExactly 'string'
-            $properties['Day']['enum'] | Should -Contain 'Monday'
+            $properties['Day']['anyOf'][0]['enum'] | Should -Contain 'Monday'
+            $properties['Day']['anyOf'][1]['pattern'] | Should -BeLike '^(?i:Sunday|Monday|*)$'
         }
 
         It 'Converts a ValidateSet on a numeric property to a typed enum' {
@@ -430,7 +448,7 @@ Describe 'New-DscAdaptedResourceManifest' {
             $properties['Protocols']['type'] | Should -BeExactly 'array'
             $properties['Protocols'].Contains('enum') | Should -BeFalse
             $properties['Protocols']['items']['type'] | Should -BeExactly 'string'
-            $properties['Protocols']['items']['enum'] | Should -Be @('Http', 'Https')
+            $properties['Protocols']['items']['anyOf'][0]['enum'] | Should -Be @('Http', 'Https')
         }
 
         It 'References a shared definition for a complex property' {
@@ -502,7 +520,7 @@ Describe 'New-DscAdaptedResourceManifest' {
 
         It 'Serializes the definitions to JSON' {
             $parsed = $result.ToJson() | ConvertFrom-Json
-            $parsed.schema.embedded.'$defs'.Segment.properties.Children.items.'$ref' | Should -BeExactly '#/$defs/Segment'
+            $parsed.schema.'$defs'.Segment.properties.Children.items.'$ref' | Should -BeExactly '#/$defs/Segment'
         }
     }
 

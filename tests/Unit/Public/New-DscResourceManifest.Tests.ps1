@@ -236,8 +236,9 @@ Describe 'New-DscResourceManifest' {
             $parsed.resources[0].type | Should -BeExactly 'MyCompany/MyTool'
         }
 
-        It 'Adapted resource schema is embedded in JSON' {
-            $parsed.adaptedResources[0].schema.embedded | Should -Not -BeNullOrEmpty
+        It 'Adapted resource schema is written directly under schema in JSON' {
+            $parsed.adaptedResources[0].schema.PSObject.Properties.Name | Should -Not -Contain 'embedded'
+            $parsed.adaptedResources[0].schema.properties | Should -Not -BeNullOrEmpty
         }
     }
 
@@ -312,7 +313,7 @@ Describe 'New-DscResourceManifest' {
             $parsed.adaptedResources | Should -HaveCount 2
             $parsed.adaptedResources[0].type | Should -Not -BeNullOrEmpty
             $parsed.adaptedResources[0].requireAdapter | Should -BeExactly 'Microsoft.Adapter/PowerShell'
-            $parsed.adaptedResources[0].schema.embedded | Should -Not -BeNullOrEmpty
+            $parsed.adaptedResources[0].schema.properties | Should -Not -BeNullOrEmpty
         }
     }
 }

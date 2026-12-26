@@ -58,6 +58,20 @@ properties reference a shared credential definition. Property descriptions
 come from the class comment-based help, then from a
 `[System.ComponentModel.Description()]` attribute on the property.
 
+The schema is written the way DSC and the PowerShell adapters consume it:
+
+- The JSON schema sits directly under `schema` in the manifest.
+- Property names are the canonical names the adapter returns: `Name` becomes
+  `name` and `IPAddress` becomes `ipAddress`. The declared name is kept as the
+  `title`. Properties of nested classes keep their declared names.
+- The adapter-owned `_inDesiredState` property is declared.
+- `x-dsc-getRequired` lists the key properties and `x-dsc-outputSchema`
+  describes the state the resource returns, by type only.
+- Enum and `[ValidateSet()]` values are accepted in any case, as PowerShell
+  does.
+- `WhatIf()` is emitted as the `setWhatIf` capability. `Delete()` is not
+  emitted, because the PowerShell adapters cannot invoke it.
+
 `-ModuleManifestPath` takes the module name, version, author, description and
 manifest path from a built module manifest while the classes are parsed from
 `-Path`. `-Version` overrides the version. `-AllowNonEcmaPattern` emits

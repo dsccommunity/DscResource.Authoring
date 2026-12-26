@@ -11,10 +11,19 @@
         list ('System.Collections.Generic.List[string]'). Nullable types map to
         their inner type, arrays and lists map to a JSON array of the element
         type, credentials map to a reference to the shared PSCredential
-        definition, and unknown types fall back to 'string'.
+        definition, and types that serialize as an object but also accept a
+        string ('timespan', 'version') map to both. An unknown type maps to an
+        empty schema that accepts any value, because the JSON representation of
+        the type is not known and PowerShell validates the value when DSC
+        invokes the resource.
 
     .PARAMETER TypeName
         The PowerShell type name to convert.
+
+    .PARAMETER ForOutput
+        Describe the value a resource returns instead of the value it accepts.
+        Nullable types then also accept null, and secure strings and
+        credentials map to an object.
 
     .EXAMPLE
         ConvertTo-JsonSchemaType -TypeName 'bool'
@@ -42,28 +51,39 @@ function ConvertTo-JsonSchemaType
     (
         [Parameter(Mandatory = $true)]
         [string]
-        $TypeName
+        $TypeName,
+
+        [Parameter()]
+        [System.Management.Automation.SwitchParameter]
+        $ForOutput
     )
 
     $name = $TypeName.Trim()
 
-    # Nullable[T] and System.Nullable[T] describe the inner type.
-    if ($name -match '^(?:System\.)?Nullable\[(.+)\]$')
+    # Nullable[T] and System.Nullable[T] describe the inner type. An array of a nullable type,
+    # such as Nullable[int][], is handled as an array first.
+    if ($name -notmatch '\[\]$' -and $name -match '^(?:System\.)?Nullable\[(.+)\]$')
     {
-        return ConvertTo-JsonSchemaType -TypeName $Matches[1]
+        $innerType = ConvertTo-JsonSchemaType -TypeName $Matches[1] -ForOutput:$ForOutput
+        if ($ForOutput -and $innerType.Contains('type') -and $innerType['type'] -notcontains 'null')
+        {
+            $innerType['type'] = @($innerType['type']) + 'null'
+        }
+
+        return $innerType
     }
 
     # Arrays like string[] or System.String[].
     if ($name -match '^(.+)\[\]$')
     {
-        $innerType = ConvertTo-JsonSchemaType -TypeName $Matches[1]
+        $innerType = ConvertTo-JsonSchemaType -TypeName $Matches[1] -ForOutput:$ForOutput
         return [ordered]@{ type = 'array'; items = $innerType }
     }
 
     # Generic collections like System.Collections.Generic.List[string].
     if ($name -match '^(?:System\.Collections\.Generic\.)?(?:I?List|IEnumerable|ICollection|HashSet)\[(.+)\]$')
     {
-        $innerType = ConvertTo-JsonSchemaType -TypeName $Matches[1]
+        $innerType = ConvertTo-JsonSchemaType -TypeName $Matches[1] -ForOutput:$ForOutput
         return [ordered]@{ type = 'array'; items = $innerType }
     }
 
@@ -81,9 +101,19 @@ function ConvertTo-JsonSchemaType
         'string' { return [ordered]@{ type = 'string' } }
         'char' { return [ordered]@{ type = 'string' } }
         'guid' { return [ordered]@{ type = 'string' } }
-        'timespan' { return [ordered]@{ type = 'string' } }
         'uri' { return [ordered]@{ type = 'string' } }
-        'securestring' { return [ordered]@{ type = 'string' } }
+        # These accept a string as input but serialize as an object in the state a resource returns.
+        'timespan' { return [ordered]@{ type = @('string', 'object') } }
+        'version' { return [ordered]@{ type = @('string', 'object') } }
+        'securestring'
+        {
+            if ($ForOutput)
+            {
+                return [ordered]@{ type = 'object' }
+            }
+
+            return [ordered]@{ type = 'string' }
+        }
         'int' { return [ordered]@{ type = 'integer' } }
         'int16' { return [ordered]@{ type = 'integer' } }
         'short' { return [ordered]@{ type = 'integer' } }
@@ -111,14 +141,23 @@ function ConvertTo-JsonSchemaType
         'idictionary' { return [ordered]@{ type = 'object' } }
         'datetime' { return [ordered]@{ type = 'string'; format = 'date-time' } }
         'datetimeoffset' { return [ordered]@{ type = 'string'; format = 'date-time' } }
-        'pscredential' { return [ordered]@{ '$ref' = '#/$defs/PSCredential' } }
+        'ciminstance' { return [ordered]@{ type = 'object' } }
+        'pscredential'
+        {
+            if ($ForOutput)
+            {
+                return [ordered]@{ type = 'object' }
+            }
+
+            return [ordered]@{ '$ref' = '#/$defs/PSCredential' }
+        }
         'object' { return [ordered]@{} }
         'psobject' { return [ordered]@{} }
         'pscustomobject' { return [ordered]@{} }
         default
         {
-            # default to string for unknown types
-            return [ordered]@{ type = 'string' }
+            # The JSON representation of an unknown type is not known, so accept any value.
+            return [ordered]@{}
         }
     }
 }

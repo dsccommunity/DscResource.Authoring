@@ -172,7 +172,10 @@ Describe 'Import-DscAdaptedResourceManifest' {
             $ht['version'] | Should -BeExactly '1.0.0'
             $ht['requireAdapter'] | Should -BeExactly 'Microsoft.Adapter/PowerShell'
             $ht['path'] | Should -BeExactly 'SimpleResource/SimpleResource.psd1'
-            $ht['schema']['embedded'] | Should -Not -BeNullOrEmpty
+            # A manifest that still wraps the schema in 'embedded' is written back with the
+            # schema directly under 'schema', which is where DSC reads it.
+            $ht['schema'].Contains('embedded') | Should -BeFalse
+            $ht['schema']['properties'] | Should -Not -BeNullOrEmpty
         }
     }
 

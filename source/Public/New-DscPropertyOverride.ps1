@@ -7,7 +7,9 @@
         in the embedded JSON schema of an adapted resource manifest.
 
     .PARAMETER Name
-        The name of the property in the embedded JSON schema to override.
+        The name of the property in the embedded JSON schema to override, as it
+        is declared on the class ('IPAddress') or as it appears in the schema
+        ('ipAddress').
 
     .PARAMETER Description
         Override the property description text.

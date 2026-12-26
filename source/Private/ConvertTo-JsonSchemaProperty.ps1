@@ -10,7 +10,13 @@
         enum (under items for array properties, and converted to the mapped
         type for numeric and boolean properties), credentials reference the
         shared PSCredential definition, and every other type is mapped with
-        ConvertTo-JsonSchemaType. The property description comes from the class
+        ConvertTo-JsonSchemaType. PowerShell compares the values of an enum and
+        of a [ValidateSet()] without regard to case, so string values are
+        emitted as an anyOf of the enum, which editors use for completion, and
+        a case-insensitive pattern that accepts the other spellings. A
+        [ValidateSet()] with IgnoreCase set to false is emitted as a plain
+        enum. A [Flags()] enum is emitted as a string without values, because
+        it accepts combinations of its members. The property description comes from the class
         comment-based help, then from a [Description()] attribute, then from a
         default sentence.
 
@@ -140,8 +146,28 @@ function ConvertTo-JsonSchemaProperty
         }
         else
         {
-            $itemSchema = [ordered]@{ type = 'string'; enum = @($Property['EnumValues'] | ForEach-Object { [string] $_ }) }
+            $values = @($Property['EnumValues'] | ForEach-Object { [string] $_ })
+            $itemSchema = [ordered]@{ type = 'string' }
+
+            if ($Property.ContainsKey('IgnoreCase') -and -not $Property['IgnoreCase'])
+            {
+                $itemSchema['enum'] = $values
+            }
+            else
+            {
+                # Regex.Escape also escapes a space, which ECMA 262 does not need.
+                $alternatives = $values | ForEach-Object { [regex]::Escape($_) -replace '\\ ', ' ' }
+                $itemSchema['anyOf'] = @(
+                    [ordered]@{ enum = $values }
+                    [ordered]@{ pattern = '^(?i:{0})$' -f ($alternatives -join '|') }
+                )
+            }
         }
+    }
+    elseif ($Property['IsEnum'])
+    {
+        # A [Flags()] enum accepts combinations of its members, so the values are not listed.
+        $itemSchema = [ordered]@{ type = 'string' }
     }
 
     if ($null -ne $itemSchema)

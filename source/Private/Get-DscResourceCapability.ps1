@@ -5,10 +5,15 @@
     .DESCRIPTION
         Inspects the member AST of a class-based DSC resource type definition and
         returns the DSCv3 capability strings (such as 'get', 'set', 'test',
-        'whatIf', 'setHandlesExist', 'delete', 'export') corresponding to the
-        methods implemented on the class. The 'export' capability is only
+        'setWhatIf', 'setHandlesExist', 'export') corresponding to the methods
+        implemented on the class. A WhatIf() method maps to 'setWhatIf', the
+        name DSC uses for that capability. The 'export' capability is only
         returned for a static Export() method, because the PowerShell adapter
-        invokes Export on the type rather than on an instance.
+        invokes Export on the type rather than on an instance. The 'delete'
+        capability is not returned for a Delete() method, because the
+        PowerShell adapters have no delete operation and DSC would route an
+        instance with '_exist' set to false to an operation that fails. A
+        warning is written instead.
 
     .PARAMETER MemberAst
         The collection of member AST nodes from the class type definition.
@@ -46,9 +51,13 @@ function Get-DscResourceCapability
             'Get' { $capabilities.Add('get') }
             'Set' { $capabilities.Add('set') }
             'Test' { $capabilities.Add('test') }
-            'WhatIf' { $capabilities.Add('whatIf') }
+            'WhatIf' { $capabilities.Add('setWhatIf') }
             'SetHandlesExist' { $capabilities.Add('setHandlesExist') }
-            'Delete' { $capabilities.Add('delete') }
+            'Delete'
+            {
+                $className = if ($method.Parent -is [System.Management.Automation.Language.TypeDefinitionAst]) { $method.Parent.Name } else { 'The class' }
+                Write-Warning "$className implements Delete(), but the PowerShell adapters cannot invoke it. The 'delete' capability is not emitted."
+            }
             'Export'
             {
                 if ($method.IsStatic)

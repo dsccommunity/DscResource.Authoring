@@ -106,10 +106,10 @@ Describe 'New-EmbeddedJsonSchema' {
                 })
                 $result = New-EmbeddedJsonSchema -ResourceName 'TestModule/TestResource' `
                     -Properties $properties
-                $ensureProp = $result['properties']['Ensure']
+                $ensureProp = $result['properties']['ensure']
                 $ensureProp['type'] | Should -BeExactly 'string'
-                $ensureProp['enum'] | Should -Contain 'Present'
-                $ensureProp['enum'] | Should -Contain 'Absent'
+                $ensureProp['anyOf'][0]['enum'] | Should -Be @('Present', 'Absent')
+                $ensureProp['anyOf'][1]['pattern'] | Should -BeExactly '^(?i:Present|Absent)$'
             }
         }
     }
@@ -293,8 +293,8 @@ Describe 'New-EmbeddedJsonSchema' {
                     PatternValue      = '^(Present|Absent)$'
                 })
                 $result = New-EmbeddedJsonSchema -ResourceName 'TestModule/TestResource' -Properties $properties
-                $result['properties']['Ensure'].Contains('pattern') | Should -BeFalse
-                $result['properties']['Ensure']['enum'] | Should -Be @('Present', 'Absent')
+                $result['properties']['ensure'].Contains('pattern') | Should -BeFalse
+                $result['properties']['ensure']['anyOf'][0]['enum'] | Should -Be @('Present', 'Absent')
             }
         }
     }
@@ -354,7 +354,7 @@ Describe 'New-EmbeddedJsonSchema' {
                 $protocols['type'] | Should -BeExactly 'array'
                 $protocols.Contains('enum') | Should -BeFalse
                 $protocols['items']['type'] | Should -BeExactly 'string'
-                $protocols['items']['enum'] | Should -Be @('Http', 'Https')
+                $protocols['items']['anyOf'][0]['enum'] | Should -Be @('Http', 'Https')
             }
         }
 
@@ -445,6 +445,171 @@ Describe 'New-EmbeddedJsonSchema' {
         It 'Sorts the definitions by name' {
             InModuleScope 'DscResource.Authoring' {
                 @($script:typedSchema['$defs'].Keys) | Should -Be @($script:typedSchema['$defs'].Keys | Sort-Object)
+            }
+        }
+
+        It 'Keeps the property names of a nested class as they are declared' {
+            InModuleScope 'DscResource.Authoring' {
+                # The adapter only renames the properties of the resource itself.
+                @($script:typedSchema['$defs']['Cors']['properties'].Keys) -ccontains 'AllowedOrigins' | Should -BeTrue
+            }
+        }
+    }
+
+    Context 'Compatibility with the PowerShell adapter' {
+
+        BeforeAll {
+            InModuleScope 'DscResource.Authoring' {
+                $fixturesPath = Join-Path (Join-Path $PSScriptRoot '..') 'Fixtures'
+                $path = Join-Path (Join-Path $fixturesPath 'CompatResource') 'CompatResource.psm1'
+                [System.Management.Automation.Language.Token[]] $tokens = $null
+                [System.Management.Automation.Language.ParseError[]] $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+                $allTypes = $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.TypeDefinitionAst] }, $false)
+                $typeAst = $allTypes | Where-Object { $_.Name -eq 'CompatResource' }
+                $properties = Get-DscResourceProperty -AllTypeDefinitions $allTypes -TypeDefinitionAst $typeAst
+
+                $script:compatSchema = New-EmbeddedJsonSchema -ResourceName 'CompatResource/CompatResource' `
+                    -Properties $properties -AllTypeDefinitions $allTypes
+                $script:compatNames = @($script:compatSchema['properties'].Keys)
+                $script:compatOutput = $script:compatSchema['x-dsc-outputSchema']
+            }
+        }
+
+        It 'Uses the canonical name <Expected> for the property <Declared>' -ForEach @(
+            @{ Declared = 'IPAddress'; Expected = 'ipAddress' }
+            @{ Declared = 'URL'; Expected = 'url' }
+            @{ Declared = 'Mode'; Expected = 'mode' }
+            @{ Declared = 'MinimumVersion'; Expected = 'minimumVersion' }
+        ) {
+            InModuleScope 'DscResource.Authoring' -Parameters @{ Declared = $Declared; Expected = $Expected } {
+                $script:compatNames -ccontains $Expected | Should -BeTrue
+                $script:compatNames -ccontains $Declared | Should -BeFalse
+            }
+        }
+
+        It 'Keeps the declared name as the title' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatSchema['properties']['ipAddress']['title'] | Should -BeExactly 'IPAddress'
+            }
+        }
+
+        It 'Uses canonical names in the required list' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatSchema['required'] | Should -HaveCount 2
+                $script:compatSchema['required'][0] | Should -BeExactly 'ipAddress'
+                $script:compatSchema['required'][1] | Should -BeExactly 'url'
+            }
+        }
+
+        It 'Declares the adapter-owned _inDesiredState property' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatSchema['properties']['_inDesiredState']['type'] | Should -BeExactly 'boolean'
+                $script:compatSchema['properties']['_inDesiredState']['readOnly'] | Should -BeTrue
+                $script:compatSchema['required'] | Should -Not -Contain '_inDesiredState'
+            }
+        }
+
+        It 'Lists only the key properties in x-dsc-getRequired' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatSchema['x-dsc-getRequired'] | Should -HaveCount 1
+                $script:compatSchema['x-dsc-getRequired'][0] | Should -BeExactly 'ipAddress'
+            }
+        }
+
+        It 'Describes every property in x-dsc-outputSchema' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatOutput['type'] | Should -BeExactly 'object'
+                $script:compatOutput['additionalProperties'] | Should -BeFalse
+                @($script:compatOutput['properties'].Keys) | Should -Be $script:compatNames
+            }
+        }
+
+        It 'Requires only the key properties in the output' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatOutput['required'] | Should -HaveCount 1
+                $script:compatOutput['required'][0] | Should -BeExactly 'ipAddress'
+            }
+        }
+
+        It 'Does not let a key property return null' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatOutput['properties']['ipAddress']['type'] | Should -BeExactly 'string'
+            }
+        }
+
+        It 'Lets a property that is not a key return null' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatOutput['properties']['url']['type'] | Should -Be @('string', 'null')
+                $script:compatOutput['properties']['limit']['type'] | Should -Be @('integer', 'null')
+            }
+        }
+
+        It 'Describes the output as types only' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatOutput['properties']['mode']['type'] | Should -Be @('string', 'null')
+                $script:compatOutput['properties']['mode'].Contains('anyOf') | Should -BeFalse
+                $script:compatOutput['properties']['size'].Contains('enum') | Should -BeFalse
+                $script:compatOutput['properties']['modes']['type'] | Should -Be @('array', 'null')
+                $script:compatOutput['properties']['modes']['items']['type'] | Should -BeExactly 'string'
+                $script:compatOutput['properties']['secret']['type'] | Should -Be @('object', 'null')
+                $script:compatOutput['properties']['credential']['type'] | Should -Be @('object', 'null')
+                $script:compatOutput['properties']['timeout']['type'] | Should -Be @('string', 'object', 'null')
+            }
+        }
+
+        It 'Marks a NotConfigurable property as readOnly in the output' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatOutput['properties']['status']['readOnly'] | Should -BeTrue
+            }
+        }
+
+        It 'Does not reference definitions from the output schema' {
+            InModuleScope 'DscResource.Authoring' {
+                # DSC validates returned state against this keyword on its own, so it has to be self-contained.
+                ($script:compatOutput | ConvertTo-Json -Depth 20) | Should -Not -Match '\$ref'
+            }
+        }
+
+        It 'Accepts the members of an enum in any case' {
+            InModuleScope 'DscResource.Authoring' {
+                $mode = $script:compatSchema['properties']['mode']
+                $mode['anyOf'][0]['enum'] | Should -Be @('Fast', 'Slow')
+                $mode['anyOf'][1]['pattern'] | Should -BeExactly '^(?i:Fast|Slow)$'
+            }
+        }
+
+        It 'Accepts the values of a ValidateSet in any case' {
+            InModuleScope 'DscResource.Authoring' {
+                $state = $script:compatSchema['properties']['state']
+                $state['anyOf'][0]['enum'] | Should -Be @('Not Configured', 'Enabled')
+                $state['anyOf'][1]['pattern'] | Should -BeExactly '^(?i:Not Configured|Enabled)$'
+            }
+        }
+
+        It 'Keeps a ValidateSet with IgnoreCase set to false case-sensitive' {
+            InModuleScope 'DscResource.Authoring' {
+                $size = $script:compatSchema['properties']['size']
+                $size['enum'] | Should -Be @('Small', 'Large')
+                $size.Contains('anyOf') | Should -BeFalse
+            }
+        }
+
+        It 'Does not list the members of a Flags enum defined in <Source>' -ForEach @(
+            @{ Source = 'the file'; Name = 'access' }
+            @{ Source = '.NET'; Name = 'attributes' }
+        ) {
+            InModuleScope 'DscResource.Authoring' -Parameters @{ Name = $Name } {
+                $property = $script:compatSchema['properties'][$Name]
+                $property['type'] | Should -BeExactly 'string'
+                $property.Contains('enum') | Should -BeFalse
+                $property.Contains('anyOf') | Should -BeFalse
+            }
+        }
+
+        It 'Accepts any value for a type it does not know' {
+            InModuleScope 'DscResource.Authoring' {
+                $script:compatSchema['properties']['gateway'].Contains('type') | Should -BeFalse
             }
         }
     }
