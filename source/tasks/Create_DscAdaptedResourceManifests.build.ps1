@@ -171,7 +171,8 @@ task Create_DscAdaptedResourceManifests {
         Write-Build -Color 'DarkGray' -Text "`tWriting '$outputFilePath'..."
 
         # Write UTF-8 without a byte order mark on every PowerShell edition; dsc parses the file as JSON.
-        [System.IO.File]::WriteAllText($outputFilePath, $manifest.ToJson(), [System.Text.UTF8Encoding]::new($false))
+        # The file ends with a newline, which the HQRM file formatting tests in DscResource.Test require.
+        [System.IO.File]::WriteAllText($outputFilePath, ($manifest.ToJson() + [System.Environment]::NewLine), [System.Text.UTF8Encoding]::new($false))
 
         Write-Build -Color 'Green' -Text "`tCreated adapted resource manifest '$outputFileName'."
     }
