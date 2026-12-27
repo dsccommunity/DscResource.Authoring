@@ -203,6 +203,87 @@ Describe 'Import-DscResourceManifest' {
         }
     }
 
+    Context 'Round-trip fidelity of arrays and null values' {
+
+        BeforeDiscovery {
+            $cases = @(
+                @{ Name = 'an array with one item'; Keyword = 'x-dsc-getRequired'; Json = '["name"]' }
+                @{ Name = 'an array with one item in an object'; Keyword = 'x-dsc-outputSchema'; Json = '{"required":["name"]}' }
+                @{ Name = 'an empty array'; Keyword = 'required'; Json = '[]' }
+                @{ Name = 'an array with one object'; Keyword = 'allOf'; Json = '[{"required":["name"]}]' }
+                @{ Name = 'nested arrays'; Keyword = 'examples'; Json = '[["a","b"],["c"],[],[["d"]]]' }
+                @{ Name = 'null in an array'; Keyword = 'enum'; Json = '["a",null]' }
+                @{ Name = 'a null value'; Keyword = 'properties'; Json = '{"name":{"default":null}}' }
+            )
+        }
+
+        BeforeAll {
+            $json = @'
+{
+    "adaptedResources": [
+        {
+            "$schema": "https://aka.ms/dsc/schemas/v3/bundled/resource/adapted/manifest.json",
+            "type": "TestModule/ArrayResource",
+            "kind": "resource",
+            "version": "1.0.0",
+            "capabilities": ["get"],
+            "requireAdapter": "Microsoft.Adapter/PowerShell",
+            "schema": {
+                "type": "object",
+                "x-dsc-getRequired": ["name"],
+                "x-dsc-outputSchema": {"required": ["name"]},
+                "required": [],
+                "allOf": [{"required": ["name"]}],
+                "examples": [["a", "b"], ["c"], [], [["d"]]],
+                "enum": ["a", null],
+                "properties": {"name": {"default": null}}
+            }
+        }
+    ],
+    "resources": [
+        {
+            "type": "Test/CommandResource",
+            "version": "0.1.0",
+            "get": {"executable": "testcmd", "args": ["get"]},
+            "set": {"executable": "testcmd", "args": []}
+        }
+    ],
+    "extensions": [
+        {
+            "type": "Test/Extension",
+            "version": "0.1.0",
+            "discover": {"executable": "testcmd", "args": [["discover"], []]}
+        }
+    ]
+}
+'@
+
+            $tempFile = Join-Path $TestDrive 'arrays.dsc.manifests.json'
+            $json | Set-Content -LiteralPath $tempFile -Encoding utf8
+            $reExported = (Import-DscResourceManifest -Path $tempFile).ToJson() | ConvertFrom-Json
+        }
+
+        It 'Preserves <Name> in the schema of an adapted resource' -ForEach $cases {
+            ConvertTo-Json -InputObject $reExported.adaptedResources[0].schema.$Keyword -Depth 10 -Compress |
+                Should -BeExactly $Json
+        }
+
+        It 'Preserves an array with one capability in an adapted resource' {
+            ConvertTo-Json -InputObject $reExported.adaptedResources[0].capabilities -Compress |
+                Should -BeExactly '["get"]'
+        }
+
+        It 'Preserves an array with one item and an empty array in a resource' {
+            ConvertTo-Json -InputObject $reExported.resources[0].get.args -Compress | Should -BeExactly '["get"]'
+            ConvertTo-Json -InputObject $reExported.resources[0].set.args -Compress | Should -BeExactly '[]'
+        }
+
+        It 'Preserves nested arrays in an extension' {
+            ConvertTo-Json -InputObject $reExported.extensions[0].discover.args -Compress |
+                Should -BeExactly '[["discover"],[]]'
+        }
+    }
+
     Context 'Error handling' {
 
         It 'Throws when the path does not exist' {

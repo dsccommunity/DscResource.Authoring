@@ -6,7 +6,7 @@
         Walks the supplied object and converts every PSCustomObject into an
         ordered hashtable, every IDictionary into an ordered hashtable, and
         every IList into an array, recursing into the values. Scalar values
-        are returned unchanged. Useful for normalizing the output of
+        and null are returned unchanged. Useful for normalizing the output of
         ConvertFrom-Json before consuming it as hashtables.
 
     .PARAMETER InputObject
@@ -21,7 +21,7 @@
 
     .OUTPUTS
         Returns an ordered hashtable object for dictionaries and PSCustomObjects,
-        an array for lists, and the unchanged object for scalar values.
+        an array for lists, and the unchanged object for scalar values and null.
 #>
 function ConvertTo-Hashtable
 {
@@ -32,6 +32,7 @@ function ConvertTo-Hashtable
     param
     (
         [Parameter(Mandatory = $true)]
+        [AllowNull()]
         [object]
         $InputObject
     )
@@ -63,7 +64,10 @@ function ConvertTo-Hashtable
         {
             $items.Add((ConvertTo-Hashtable -InputObject $item))
         }
-        return @($items)
+
+        # The unary comma keeps PowerShell from unrolling the array on output, which turns an
+        # array with one item into that item and an empty array into null.
+        return , $items.ToArray()
     }
 
     return $InputObject
