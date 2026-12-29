@@ -161,6 +161,56 @@ Describe 'Import-DscAdaptedResourceManifest' {
         }
     }
 
+    Context 'Round-trip fidelity of arrays and null values' {
+
+        BeforeDiscovery {
+            $cases = @(
+                @{ Name = 'an array with one item'; Keyword = 'x-dsc-getRequired'; Json = '["name"]' }
+                @{ Name = 'an array with one item in an object'; Keyword = 'x-dsc-outputSchema'; Json = '{"required":["name"]}' }
+                @{ Name = 'an empty array'; Keyword = 'required'; Json = '[]' }
+                @{ Name = 'an array with one object'; Keyword = 'allOf'; Json = '[{"required":["name"]}]' }
+                @{ Name = 'nested arrays'; Keyword = 'examples'; Json = '[["a","b"],["c"],[],[["d"]]]' }
+                @{ Name = 'null in an array'; Keyword = 'enum'; Json = '["a",null]' }
+                @{ Name = 'a null value'; Keyword = 'properties'; Json = '{"name":{"default":null}}' }
+            )
+        }
+
+        BeforeAll {
+            $json = @'
+{
+    "$schema": "https://aka.ms/dsc/schemas/v3/bundled/resource/adapted/manifest.json",
+    "type": "TestModule/ArrayResource",
+    "kind": "resource",
+    "version": "1.0.0",
+    "capabilities": ["get"],
+    "requireAdapter": "Microsoft.Adapter/PowerShell",
+    "schema": {
+        "type": "object",
+        "x-dsc-getRequired": ["name"],
+        "x-dsc-outputSchema": {"required": ["name"]},
+        "required": [],
+        "allOf": [{"required": ["name"]}],
+        "examples": [["a", "b"], ["c"], [], [["d"]]],
+        "enum": ["a", null],
+        "properties": {"name": {"default": null}}
+    }
+}
+'@
+
+            $tempFile = Join-Path $TestDrive 'arrays.dsc.adaptedResource.json'
+            $json | Set-Content -LiteralPath $tempFile -Encoding utf8
+            $reExported = (Import-DscAdaptedResourceManifest -Path $tempFile).ToJson() | ConvertFrom-Json
+        }
+
+        It 'Preserves <Name> in the schema' -ForEach $cases {
+            ConvertTo-Json -InputObject $reExported.schema.$Keyword -Depth 10 -Compress | Should -BeExactly $Json
+        }
+
+        It 'Preserves an array with one capability' {
+            ConvertTo-Json -InputObject $reExported.capabilities -Compress | Should -BeExactly '["get"]'
+        }
+    }
+
     Context 'ToHashtable round-trip' {
 
         It 'Converts imported manifest to hashtable correctly' {

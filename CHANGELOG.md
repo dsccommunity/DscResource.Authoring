@@ -5,6 +5,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Corrected `Import-DscAdaptedResourceManifest` and `Import-DscResourceManifest` so they don't convert an array with one element and an empty array back into an array. Since they were now being treated as a single value and `null` respectively, `ToJson()` was generating code like `"x-dsc-getRequired": "name"` instead of `"x-dsc-getRequired": ["name"]`. This isn't a valid schema. Fixes [issue #17](https://github.com/dsccommunity/DscResource.Authoring/issues/17).
+- Corrected `Import-DscAdaptedResourceManifest` and `Import-DscResourceManifest` so they don't throw `Cannot bind argument to parameter 'InputObject' because it is null` when importing a manifest with `null` values (e.g. the `enum` used for a property that can be set to null). Fixes [issue #17](https://github.com/dsccommunity/DscResource.Authoring/issues/17).
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
